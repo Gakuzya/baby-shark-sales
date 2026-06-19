@@ -58,7 +58,7 @@
       <form id="login-form" class="space-y-4">
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Ваш Email</label>
-          <input type="email" id="login-email" required placeholder="name@domain.com" class="w-full px-5 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+          <input type="text" id="login-email" required placeholder="name@domain.com" class="w-full px-5 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Пароль</label>
@@ -89,7 +89,7 @@
       <form id="signup-form" class="space-y-4">
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Ваш Email</label>
-          <input type="email" id="signup-email" required placeholder="name@domain.com" class="w-full px-5 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+          <input type="text" id="signup-email" required placeholder="name@domain.com" class="w-full px-5 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Пароль</label>
@@ -340,7 +340,7 @@
         </div>
 
         <!-- System KPI Stats -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div id="admin-kpi-stats" class="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
             <div>
               <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Глобальные продажи</span>
@@ -380,7 +380,7 @@
         </div>
 
         <!-- Supabase Cloud Config Form (Moved from settings) -->
-        <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+        <div id="admin-supabase-config" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
           <div class="flex justify-between items-start">
             <div>
               <h3 class="font-bold text-slate-800 dark:text-white text-base">Интеграция с Supabase (Облако)</h3>
@@ -415,6 +415,29 @@
           <div id="supabase-details"></div>
         </div>
 
+        <!-- Activity Logs (Logins/Logouts) -->
+        <div id="admin-activity-logs-card" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+          <div>
+            <h3 class="font-bold text-slate-800 dark:text-white text-base">История входов и выходов</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Лог посещений системы пользователями (авторизация и выход).</p>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs md:text-sm">
+              <thead>
+                <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
+                  <th class="py-3 px-2">Пользователь</th>
+                  <th class="py-3 px-2">Действие</th>
+                  <th class="py-3 px-2">Время</th>
+                </tr>
+              </thead>
+              <tbody id="admin-activity-logs-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
+                <!-- Loaded dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <!-- Seller Codes Management -->
         <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
           <div class="flex justify-between items-center">
@@ -445,7 +468,7 @@
         </div>
 
         <!-- Seller Stats Table Card -->
-        <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+        <div id="admin-sellers-stats-card" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
           <div>
             <h3 class="font-bold text-slate-800 dark:text-white text-base">Статистика по продавцам</h3>
             <p class="text-xs text-slate-400 mt-0.5">Сводные показатели продаж, чистой прибыли и долгов по каждому продавцу.</p>

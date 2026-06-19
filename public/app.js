@@ -60,6 +60,55 @@ document.addEventListener('DOMContentLoaded', () => {
   initApp();
 });
 
+function adjustNavigationForRole() {
+  const isAdmin = window.db.isAdmin();
+  
+  // Navigation elements
+  const tabs = document.querySelectorAll('.nav-tab');
+  const gearPC = document.getElementById('seller-settings-btn-pc');
+  const optMobile = document.getElementById('seller-settings-btn-mobile');
+  
+  tabs.forEach(tab => {
+    const tabName = tab.getAttribute('data-tab');
+    if (isAdmin) {
+      if (tabName === 'admin') {
+        tab.classList.remove('hidden');
+      } else {
+        tab.classList.add('hidden');
+      }
+    } else {
+      if (tabName === 'admin') {
+        tab.classList.add('hidden');
+      } else {
+        tab.classList.remove('hidden');
+      }
+    }
+  });
+
+  if (gearPC) {
+    if (isAdmin) {
+      gearPC.classList.add('hidden');
+    } else {
+      gearPC.classList.remove('hidden');
+    }
+  }
+
+  if (optMobile) {
+    if (isAdmin) {
+      optMobile.classList.add('hidden');
+    } else {
+      optMobile.classList.remove('hidden');
+    }
+  }
+
+  // Switch to the correct default tab
+  if (isAdmin) {
+    switchTab('admin');
+  } else {
+    switchTab('dashboard');
+  }
+}
+
 function initApp() {
   // Listen to Database Auth changes
   window.db.onAuthStateChange(async (user) => {
@@ -70,17 +119,7 @@ function initApp() {
         showAppScreen();
         loadSellerSettings();
         fetchAndRenderAll();
-        
-        // Show/Hide Admin Navigation
-        const adminPC = document.getElementById('admin-nav-tab');
-        const adminMobile = document.getElementById('admin-nav-tab-mobile');
-        if (window.db.isAdmin()) {
-          if (adminPC) adminPC.classList.remove('hidden');
-          if (adminMobile) adminMobile.classList.remove('hidden');
-        } else {
-          if (adminPC) adminPC.classList.add('hidden');
-          if (adminMobile) adminMobile.classList.add('hidden');
-        }
+        adjustNavigationForRole();
       } else {
         showActivationScreen();
       }
@@ -1356,6 +1395,22 @@ async function renderAdminPanel() {
   const codes = await window.db.getSellerCodes();
   showLoader(false);
 
+  // Hide stats and cloud config if logged in as Admin, showing ONLY logs and code generation
+  const isSystemAdmin = window.db.isAdmin();
+  const kpiStats = document.getElementById('admin-kpi-stats');
+  const supabaseConfig = document.getElementById('admin-supabase-config');
+  const sellersStatsCard = document.getElementById('admin-sellers-stats-card');
+  
+  if (isSystemAdmin) {
+    if (kpiStats) kpiStats.classList.add('hidden');
+    if (supabaseConfig) supabaseConfig.classList.add('hidden');
+    if (sellersStatsCard) sellersStatsCard.classList.add('hidden');
+  } else {
+    if (kpiStats) kpiStats.classList.remove('hidden');
+    if (supabaseConfig) supabaseConfig.classList.remove('hidden');
+    if (sellersStatsCard) sellersStatsCard.classList.remove('hidden');
+  }
+
   // Pre-fill Cloud Settings URL and Key
   const config = window.db.getSupabaseConfig();
   if (config) {
@@ -1423,6 +1478,38 @@ async function renderAdminPanel() {
           sellersStatsList.appendChild(tr);
         });
       }
+    }
+  }
+
+  // Render activity logs
+  const logsList = document.getElementById('admin-activity-logs-list');
+  if (logsList) {
+    logsList.innerHTML = '';
+    const logs = window.db.getActivityLogs();
+    const reversedLogs = [...logs].reverse();
+    if (reversedLogs.length === 0) {
+      logsList.innerHTML = `
+        <tr>
+          <td colspan="3" class="py-4 text-center text-slate-400 dark:text-slate-500">Нет записей о посещениях.</td>
+        </tr>`;
+    } else {
+      reversedLogs.forEach(log => {
+        const timeFormatted = new Date(log.timestamp).toLocaleString('ru-RU');
+        const tr = document.createElement('tr');
+        tr.className = 'border-b border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-300';
+        tr.innerHTML = `
+          <td class="py-3.5 px-2 font-semibold text-slate-850 dark:text-slate-350 text-xs md:text-sm truncate max-w-[180px]" title="${log.email}">${log.email}</td>
+          <td class="py-3.5 px-2 text-xs md:text-sm">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+              log.action.includes('Вошел') 
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400' 
+                : 'bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400'
+            }">${log.action}</span>
+          </td>
+          <td class="py-3.5 px-2 text-slate-400 text-xs">${timeFormatted}</td>
+        `;
+        logsList.appendChild(tr);
+      });
     }
   }
 

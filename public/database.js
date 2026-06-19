@@ -112,6 +112,11 @@ class DatabaseManager {
   async signUp(email, password) {
     const normalizedEmail = email.trim().toLowerCase();
     
+    // Prevent registering with reserved 'admin' username/email
+    if (normalizedEmail === 'admin') {
+      return { success: false, error: 'Имя пользователя "Admin" зарезервировано за администратором системы' };
+    }
+    
     // Cloud Auth if Supabase is connected
     if (this.supabase) {
       try {
@@ -127,6 +132,7 @@ class DatabaseManager {
           provider: 'supabase'
         };
         localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
+        this.logActivity(data.user.email, 'login');
         this.triggerAuthChange();
         return { success: true, user: this.currentUser };
       } catch (e) {
@@ -160,6 +166,7 @@ class DatabaseManager {
       // Initialize default products for new local user
       this.initializeDefaultData(userId);
 
+      this.logActivity(normalizedEmail, 'login');
       this.triggerAuthChange();
       return { success: true, user: this.currentUser };
     } catch (e) {
@@ -169,6 +176,20 @@ class DatabaseManager {
 
   async signIn(email, password) {
     const normalizedEmail = email.trim().toLowerCase();
+
+    // Check for hardcoded Admin credentials
+    if (normalizedEmail === 'admin' && password === 'admin777') {
+      this.currentUser = {
+        id: 'admin_root',
+        email: 'Admin',
+        provider: 'local',
+        is_admin: true
+      };
+      localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
+      this.logActivity('Admin', 'login');
+      this.triggerAuthChange();
+      return { success: true, user: this.currentUser };
+    }
 
     // Cloud Auth if Supabase is connected
     if (this.supabase) {
@@ -185,6 +206,7 @@ class DatabaseManager {
           provider: 'supabase'
         };
         localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
+        this.logActivity(data.user.email, 'login');
         this.triggerAuthChange();
         return { success: true, user: this.currentUser };
       } catch (e) {
@@ -205,6 +227,7 @@ class DatabaseManager {
 
       this.currentUser = { id: user.id, email: user.email, provider: 'local' };
       localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
+      this.logActivity(user.email, 'login');
       this.triggerAuthChange();
       return { success: true, user: this.currentUser };
     } catch (e) {
@@ -213,6 +236,9 @@ class DatabaseManager {
   }
 
   async signOut() {
+    if (this.currentUser) {
+      this.logActivity(this.currentUser.email || this.currentUser.id, 'logout');
+    }
     if (this.supabase) {
       await this.supabase.auth.signOut();
     }
@@ -220,6 +246,33 @@ class DatabaseManager {
     localStorage.removeItem('baby_shark_session');
     this.triggerAuthChange();
     return { success: true };
+  }
+
+  logActivity(email, action) {
+    try {
+      const logs = JSON.parse(localStorage.getItem('baby_shark_activity_log') || '[]');
+      const actionText = action === 'login' ? 'Вошел(а) в систему' : 'Вышел(а) из системы';
+      logs.push({
+        email: email,
+        action: actionText,
+        timestamp: new Date().toISOString()
+      });
+      if (logs.length > 200) {
+        logs.shift();
+      }
+      localStorage.setItem('baby_shark_activity_log', JSON.stringify(logs));
+    } catch (e) {
+      console.error('Failed to log activity', e);
+    }
+  }
+
+  getActivityLogs() {
+    try {
+      return JSON.parse(localStorage.getItem('baby_shark_activity_log') || '[]');
+    } catch (e) {
+      console.error('Failed to get activity logs', e);
+      return [];
+    }
   }
 
   getCurrentUser() {
@@ -663,7 +716,10 @@ class DatabaseManager {
 
   isAdmin() {
     if (!this.currentUser) return false;
-    // Only the hardcoded owner email is admin
+    // Hardcoded special admin account OR the owner email
+    if (this.currentUser.id === 'admin_root' || (this.currentUser.email && this.currentUser.email.toLowerCase() === 'admin')) {
+      return true;
+    }
     const OWNER_EMAIL = 'gakuzya@gmail.com';
     if (this.currentUser.email && this.currentUser.email.toLowerCase() === OWNER_EMAIL) {
       return true;

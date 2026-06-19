@@ -1,0 +1,1482 @@
+// Application Controller for Baby Shark Sales Tracker
+// Manages state, UI reactive updates, modals, forms, and report generation
+
+const state = {
+  products: [],
+  transactions: [],
+  customers: [],
+  currentUser: null,
+  activeTab: 'dashboard', // dashboard, stock, customers, settings
+  activeModal: null, // 'purchase', 'sale', 'product'
+  selectedProduct: null,
+  // Helper state for forms
+  formQty: 1,
+  formPaymentMethod: 'card',
+  formCustomerName: '',
+  formPrice: 0
+};
+
+// Format currency
+function formatMoney(amount) {
+  return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'KZT', maximumFractionDigits: 0 })
+    .format(amount)
+    .replace('KZT', '₸');
+}
+
+// Custom confirmation modal helper
+function showConfirm(title, message) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('confirm-modal');
+    document.getElementById('confirm-title').innerText = title;
+    document.getElementById('confirm-message').innerText = message;
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+
+    const cancelBtn = document.getElementById('confirm-cancel-btn');
+    const yesBtn = document.getElementById('confirm-yes-btn');
+
+    const cleanup = (value) => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      cancelBtn.onclick = null;
+      yesBtn.onclick = null;
+      resolve(value);
+    };
+
+    cancelBtn.onclick = () => cleanup(false);
+    yesBtn.onclick = () => cleanup(true);
+  });
+}
+
+// Initial load
+document.addEventListener('DOMContentLoaded', () => {
+  if (window.location.search.includes('clear=true')) {
+    localStorage.clear();
+    const url = new URL(window.location);
+    url.searchParams.delete('clear');
+    window.history.replaceState({}, '', url);
+  }
+  initApp();
+});
+
+function initApp() {
+  // Listen to Database Auth changes
+  window.db.onAuthStateChange(async (user) => {
+    state.currentUser = user;
+    if (user) {
+      const activated = await window.db.isUserActivated();
+      if (activated) {
+        showAppScreen();
+        loadSellerSettings();
+        fetchAndRenderAll();
+        
+        // Show/Hide Admin Navigation
+        const adminPC = document.getElementById('admin-nav-tab');
+        const adminMobile = document.getElementById('admin-nav-tab-mobile');
+        if (window.db.isAdmin()) {
+          if (adminPC) adminPC.classList.remove('hidden');
+          if (adminMobile) adminMobile.classList.remove('hidden');
+        } else {
+          if (adminPC) adminPC.classList.add('hidden');
+          if (adminMobile) adminMobile.classList.add('hidden');
+        }
+      } else {
+        showActivationScreen();
+      }
+    } else {
+      showAuthScreen();
+    }
+  });
+
+  // Bind Navigation
+  const navTabs = document.querySelectorAll('.nav-tab');
+  navTabs.forEach(tab => {
+    tab.addEventListener('click', (e) => {
+      const tabName = tab.getAttribute('data-tab');
+      switchTab(tabName);
+    });
+  });
+
+  // Auth Forms
+  document.getElementById('login-form').addEventListener('submit', handleLogin);
+  document.getElementById('signup-form').addEventListener('submit', handleSignup);
+  document.getElementById('logout-btn').addEventListener('submit', (e) => e.preventDefault()); // Will trigger programmatically
+  document.getElementById('logout-btn').onclick = () => window.db.signOut();
+  document.getElementById('logout-btn-pc').onclick = () => window.db.signOut();
+
+  // Activation Page
+  document.getElementById('activation-form').addEventListener('submit', handleActivationSubmit);
+  document.getElementById('activation-logout-btn').onclick = () => window.db.signOut();
+
+  // Toggle Login/Signup views
+  document.getElementById('go-to-signup').onclick = () => {
+    document.getElementById('login-section').classList.add('hidden');
+    document.getElementById('signup-section').classList.remove('hidden');
+  };
+  document.getElementById('go-to-login').onclick = () => {
+    document.getElementById('signup-section').classList.add('hidden');
+    document.getElementById('login-section').classList.remove('hidden');
+  };
+
+  // Transaction Modals Inputs & Helper Buttons
+  setupFormHelpers();
+
+  // Customer addition
+  document.getElementById('add-customer-btn').onclick = () => openCustomerModal();
+  document.getElementById('customer-form').addEventListener('submit', handleSaveCustomer);
+
+  // Settings Forms
+  document.getElementById('supabase-config-form').addEventListener('submit', saveSupabaseConfig);
+  document.getElementById('sync-db-btn').onclick = syncLocalData;
+  
+  // Seller Settings Modal bindings
+  const openSellerSettings = () => {
+    loadSellerSettings();
+    const modal = document.getElementById('seller-settings-modal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  };
+  document.getElementById('seller-settings-btn-pc').onclick = openSellerSettings;
+  document.getElementById('seller-settings-btn-mobile').onclick = openSellerSettings;
+  document.getElementById('seller-settings-form').addEventListener('submit', saveSellerSettings);
+
+  // Admin buttons
+  document.getElementById('admin-generate-code-btn').onclick = handleGenerateSellerCode;
+
+  // New Product Modal
+  document.getElementById('add-product-btn').onclick = () => openProductModal();
+  document.getElementById('add-product-btn-pc').onclick = () => openProductModal();
+  document.getElementById('product-form').addEventListener('submit', handleSaveProduct);
+
+  // Pay Debt Modal bindings
+  const payDebtForm = document.getElementById('pay-debt-form');
+  if (payDebtForm) {
+    payDebtForm.addEventListener('submit', handlePayDebtSubmit);
+  }
+
+  const payDebtMethodButtons = document.querySelectorAll('.pay-debt-method-btn');
+  payDebtMethodButtons.forEach(btn => {
+    btn.onclick = () => {
+      payDebtMethodButtons.forEach(b => {
+        b.classList.remove('border-sky-600', 'bg-sky-50', 'text-sky-700', 'dark:bg-sky-950/40', 'dark:text-sky-400');
+        b.classList.add('border-slate-200', 'dark:border-slate-700');
+      });
+      btn.classList.add('border-sky-600', 'bg-sky-50', 'text-sky-700', 'dark:bg-sky-950/40', 'dark:text-sky-400');
+      btn.classList.remove('border-slate-200', 'dark:border-slate-700');
+      state.payDebtMethod = btn.id.includes('cash') ? 'cash' : 'card';
+    };
+  });
+
+  // Close modals when clicking overlay
+  const modals = document.querySelectorAll('.modal-overlay');
+  modals.forEach(modal => {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+  });
+
+  // Floating Chat init
+  if (window.chatController) {
+    window.chatController.init();
+  }
+}
+
+// Switching tab sections
+function switchTab(tabName) {
+  state.activeTab = tabName;
+  
+  // Hide all sections
+  document.querySelectorAll('.app-section').forEach(sec => sec.classList.add('hidden'));
+  // Show target section
+  const targetSec = document.getElementById(`${tabName}-section`);
+  if (targetSec) {
+    targetSec.classList.remove('hidden');
+    targetSec.classList.add('animate-fade-in');
+  }
+
+  // Update nav buttons styling (mobile bottom nav + PC sidebar)
+  const navTabs = document.querySelectorAll('.nav-tab');
+  navTabs.forEach(tab => {
+    if (tab.getAttribute('data-tab') === tabName) {
+      tab.classList.add('active-tab');
+      // Highlight icon
+      tab.querySelector('svg').classList.add('text-sky-600', 'fill-sky-50');
+    } else {
+      tab.classList.remove('active-tab');
+      tab.querySelector('svg').classList.remove('text-sky-600', 'fill-sky-50');
+    }
+  });
+
+  // Re-fetch data if needed
+  if (tabName === 'dashboard') {
+    renderDashboard();
+  } else if (tabName === 'stock') {
+    renderStock();
+  } else if (tabName === 'customers') {
+    renderCustomers();
+  } else if (tabName === 'admin') {
+    renderAdminPanel();
+  }
+}
+
+// Fetch and render everything
+async function fetchAndRenderAll() {
+  showLoader(true);
+  try {
+    state.products = await window.db.getProducts();
+    state.transactions = await window.db.getTransactions();
+    state.customers = await window.db.getCustomers();
+    
+    renderDashboard();
+    renderStock();
+    renderCustomers();
+    if (window.db.isAdmin()) {
+      renderAdminPanel();
+    }
+  } catch (e) {
+    console.error('Failed to load data', e);
+  } finally {
+    showLoader(false);
+  }
+}
+
+// AUTH HANDLERS
+async function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
+  
+  showLoader(true);
+  const res = await window.db.signIn(email, password);
+  showLoader(false);
+  
+  if (res.success) {
+    showNotification('Успешный вход!', 'success');
+  } else {
+    showNotification(res.error || 'Ошибка входа', 'error');
+  }
+}
+
+async function handleSignup(e) {
+  e.preventDefault();
+  const email = document.getElementById('signup-email').value;
+  const password = document.getElementById('signup-password').value;
+  const confirmPassword = document.getElementById('signup-confirm-password').value;
+
+  if (password !== confirmPassword) {
+    showNotification('Пароли не совпадают', 'error');
+    return;
+  }
+
+  showLoader(true);
+  const res = await window.db.signUp(email, password);
+  showLoader(false);
+
+  if (res.success) {
+    showNotification('Регистрация успешна!', 'success');
+  } else {
+    showNotification(res.error || 'Ошибка регистрации', 'error');
+  }
+}
+
+function showAuthScreen() {
+  document.getElementById('auth-screen').classList.remove('hidden');
+  document.getElementById('app-screen').classList.add('hidden');
+  document.getElementById('chat-toggle').classList.add('hidden');
+}
+
+function showAppScreen() {
+  document.getElementById('auth-screen').classList.add('hidden');
+  document.getElementById('app-screen').classList.remove('hidden');
+  document.getElementById('chat-toggle').classList.remove('hidden');
+  document.getElementById('user-email-display').innerText = state.currentUser.email;
+  document.getElementById('user-email-display-pc').innerText = state.currentUser.email;
+}
+
+// ================= RENDER FUNCTIONS =================
+
+// 1. DASHBOARD
+function renderDashboard() {
+  // Sum purchases
+  const purchasesTotal = state.transactions
+    .filter(t => t.type === 'purchase')
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  // Sum sales (only normal product sales)
+  const salesTotal = state.transactions
+    .filter(t => t.type === 'sale' && t.product_id)
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  // Profit calculation (Sale Amount - COGS, only normal product sales)
+  let profitTotal = 0;
+  state.transactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
+    const prod = state.products.find(p => p.id === t.product_id);
+    const purchaseCost = prod ? parseFloat(prod.purchase_price) : 0;
+    const saleCost = parseFloat(t.amount) - (purchaseCost * t.quantity);
+    profitTotal += saleCost;
+  });
+
+  // Cash registers (by payment method, includes debt payments)
+  const cashSales = state.transactions
+    .filter(t => t.type === 'sale' && t.payment_method === 'cash')
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  const cardSales = state.transactions
+    .filter(t => t.type === 'sale' && t.payment_method === 'card')
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  // Current outstanding debt is the sum of all customer debts
+  const totalOutstandingDebt = state.customers
+    .reduce((sum, c) => sum + (parseFloat(c.debt_amount) || 0), 0);
+
+  // Update UI values
+  document.getElementById('purchases-sum').innerText = formatMoney(purchasesTotal);
+  document.getElementById('sales-sum').innerText = formatMoney(salesTotal);
+  
+  const profitEl = document.getElementById('profit-sum');
+  profitEl.innerText = formatMoney(profitTotal);
+  if (profitTotal < 0) {
+    profitEl.className = 'text-2xl md:text-3xl font-extrabold text-red-600 font-brand';
+  } else {
+    profitEl.className = 'text-2xl md:text-3xl font-extrabold text-emerald-600 font-brand';
+  }
+
+  // Update register stats
+  document.getElementById('cash-register-stat').innerText = formatMoney(cashSales);
+  document.getElementById('card-register-stat').innerText = formatMoney(cardSales);
+  document.getElementById('debt-register-stat').innerText = formatMoney(totalOutstandingDebt);
+
+  // Render recent 10 transactions
+  const historyList = document.getElementById('recent-actions-list');
+  historyList.innerHTML = '';
+
+  const recentTrans = state.transactions.slice(0, 10);
+  if (recentTrans.length === 0) {
+    historyList.innerHTML = `
+      <div class="text-center py-8 text-slate-400">
+        <svg class="w-10 h-10 mx-auto mb-3 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+        <p class="text-sm font-medium">Нет операций за сегодня. Начните продажу в разделе «Склад»!</p>
+      </div>`;
+  } else {
+    recentTrans.forEach(t => {
+      const prod = state.products.find(p => p.id === t.product_id);
+      const prodName = prod ? prod.size : (t.product_id ? 'Удаленный товар' : `Погашение долга: ${t.customer_name}`);
+      
+      const itemEl = document.createElement('div');
+      itemEl.className = 'flex justify-between items-center bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm hover:border-sky-100 transition-colors animate-slide-up';
+      
+      const isSale = t.type === 'sale';
+      const isRepayment = !t.product_id && isSale;
+      const typeBadge = isRepayment
+        ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-50 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400">Оплата</span>`
+        : isSale 
+        ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-600">Продажа</span>`
+        : `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-600">Закуп</span>`;
+
+      const payMethodText = isSale 
+        ? `(${t.payment_method === 'cash' ? 'Нал' : t.payment_method === 'card' ? 'Карта' : 'В долг'})`
+        : '';
+        
+      const time = new Date(t.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      itemEl.innerHTML = `
+        <div class="flex items-center space-x-3">
+          <div class="p-2 rounded-xl ${isRepayment ? 'bg-purple-50 text-purple-500 dark:bg-purple-950/40 dark:text-purple-400' : isSale ? 'bg-emerald-50 text-emerald-500' : 'bg-sky-50 text-sky-500'}">
+            ${isRepayment
+              ? `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`
+              : isSale 
+              ? `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>` 
+              : `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 13l-7 7-7-7m14-6l-7 7-7-7"></path></svg>`}
+          </div>
+          <div>
+            <div class="font-semibold text-slate-800 text-sm md:text-base">${prodName}</div>
+            <div class="text-xs text-slate-400 flex items-center space-x-1">
+              <span>${time}</span>
+              <span>•</span>
+              <span>${t.quantity} шт.</span>
+              <span>•</span>
+              ${typeBadge}
+              <span>${payMethodText}</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center space-x-2">
+          <span class="font-bold text-sm md:text-base ${isSale ? 'text-emerald-600' : 'text-sky-600'}">
+            ${isSale ? '+' : '-'}${formatMoney(t.amount)}
+          </span>
+          <button onclick="handleUndoTransaction('${t.id}')" class="p-2 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all" title="Удалить запись">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
+        </div>
+      `;
+      historyList.appendChild(itemEl);
+    });
+  }
+
+  // Setup shift report click handler
+  document.getElementById('generate-report-btn').onclick = generateShiftReport;
+}
+
+// 2. WAREHOUSE / PRODUCTS
+function renderStock() {
+  const stockGrid = document.getElementById('products-grid');
+  stockGrid.innerHTML = '';
+
+  if (state.products.length === 0) {
+    stockGrid.innerHTML = `
+      <div class="col-span-full text-center py-12 bg-white rounded-3xl border border-dashed border-slate-200">
+        <svg class="w-12 h-12 mx-auto text-slate-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+        <p class="text-slate-500 font-medium">Ваш склад пуст. Добавьте первый размер!</p>
+        <button onclick="openProductModal()" class="mt-4 px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl shadow-sm text-sm font-semibold transition-all">
+          + Добавить подгузники
+        </button>
+      </div>`;
+    return;
+  }
+
+  state.products.forEach(p => {
+    const card = document.createElement('div');
+    const isLowStock = p.stock < 3;
+    
+    card.className = `bg-white rounded-3xl border p-5 shadow-sm transition-all duration-200 flex flex-col justify-between hover:shadow-md ${
+      isLowStock ? 'low-stock-alert' : 'border-slate-100'
+    } animate-slide-up`;
+
+    card.innerHTML = `
+      <div>
+        <div class="flex justify-between items-start mb-3">
+          <h3 class="font-extrabold text-slate-800 text-lg md:text-xl font-brand">${p.size}</h3>
+          <div class="flex space-x-1">
+            <button onclick="openProductModal('${p.id}')" class="p-2 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-all">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+            </button>
+            <button onclick="handleDeleteProduct('${p.id}')" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 mb-4">
+          <div class="bg-slate-50 p-2.5 rounded-2xl text-center">
+            <span class="text-[10px] text-slate-400 uppercase tracking-wide">Закуп</span>
+            <div class="font-bold text-slate-700 text-sm md:text-base">${formatMoney(p.purchase_price)}</div>
+          </div>
+          <div class="bg-sky-50 p-2.5 rounded-2xl text-center">
+            <span class="text-[10px] text-sky-500 uppercase tracking-wide">Продажа</span>
+            <div class="font-bold text-sky-700 text-sm md:text-base">${formatMoney(p.selling_price)}</div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between mb-4 bg-slate-50 rounded-2xl px-4 py-3">
+          <span class="text-sm font-semibold text-slate-500">Остаток:</span>
+          <div class="flex items-center space-x-2">
+            <span class="text-lg font-extrabold ${isLowStock ? 'text-rose-600' : 'text-slate-800'}">
+              ${p.stock} пачек
+            </span>
+            ${isLowStock 
+              ? `<span class="bg-rose-100 text-rose-700 text-[10px] px-2 py-0.5 rounded-full font-bold animate-pulse">Мало!</span>`
+              : ''}
+          </div>
+        </div>
+
+        ${p.notes ? `<p class="text-xs text-slate-400 mb-4 bg-slate-50 p-2.5 rounded-xl border border-slate-100">${p.notes}</p>` : ''}
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mt-2">
+        <button onclick="openTransactionModal('${p.id}', 'purchase')" class="py-3 px-4 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-2xl text-sm transition-all border border-sky-100 flex items-center justify-center space-x-1.5 active:scale-95">
+          <span>📦 + Закуп</span>
+        </button>
+        <button onclick="openTransactionModal('${p.id}', 'sale')" class="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-sm transition-all shadow-sm flex items-center justify-center space-x-1.5 active:scale-95">
+          <span>💸 $ Продать</span>
+        </button>
+      </div>
+    `;
+
+    stockGrid.appendChild(card);
+  });
+}
+
+// 3. CUSTOMERS
+function renderCustomers() {
+  const custList = document.getElementById('customers-list');
+  custList.innerHTML = '';
+
+  if (state.customers.length === 0) {
+    custList.innerHTML = `
+      <div class="text-center py-12 bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700">
+        <svg class="w-12 h-12 mx-auto text-slate-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+        <p class="text-slate-400 text-sm font-medium">Список клиентов пуст. Добавьте первого должника!</p>
+      </div>`;
+    return;
+  }
+
+  // Sort: active debts first (descending), then alphabetically by name
+  const sortedCustomers = [...state.customers].sort((a, b) => {
+    const debtA = parseFloat(a.debt_amount) || 0;
+    const debtB = parseFloat(b.debt_amount) || 0;
+    if (debtA !== debtB) {
+      return debtB - debtA;
+    }
+    return a.name.localeCompare(b.name);
+  });
+
+  sortedCustomers.forEach(c => {
+    const item = document.createElement('div');
+    item.className = 'bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-sm flex flex-col md:flex-row justify-between md:items-center space-y-4 md:space-y-0 animate-slide-up';
+    
+    const hasDebt = parseFloat(c.debt_amount) > 0;
+    const debtBadge = hasDebt
+      ? `<div class="font-extrabold text-rose-600 dark:text-rose-400 text-lg font-brand">${formatMoney(c.debt_amount)}</div>`
+      : `<div class="font-extrabold text-emerald-600 dark:text-emerald-400 text-xs font-brand bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-xl">Нет долгов 🎉</div>`;
+
+    const actionButton = hasDebt
+      ? `<button onclick="handlePayDebt('${c.id}', '${c.name}', ${c.debt_amount})" class="py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-bold rounded-2xl text-xs transition-all active:scale-95">
+          💸 Закрыть долг
+         </button>`
+      : `<button onclick="handleDeleteCustomer('${c.id}', '${c.name}')" class="py-2.5 px-4 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 font-bold rounded-2xl text-xs transition-all active:scale-95">
+          🗑️ Удалить
+         </button>`;
+
+    const editButton = `<button onclick="openCustomerModal('${c.id}')" class="p-2 text-slate-400 hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-slate-700/50 rounded-xl transition-all" title="Редактировать">
+      <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+    </button>`;
+
+    item.innerHTML = `
+      <div class="flex items-center space-x-4">
+        <div class="w-12 h-12 rounded-full ${hasDebt ? 'bg-rose-50 text-rose-500 dark:bg-rose-950/40 dark:text-rose-400' : 'bg-emerald-50 text-emerald-500 dark:bg-emerald-950/40 dark:text-emerald-400'} flex items-center justify-center font-extrabold text-lg">
+          ${c.name.charAt(0).toUpperCase()}
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-800 dark:text-white text-base md:text-lg">${c.name}</h4>
+          ${c.phone 
+            ? `<a href="tel:${c.phone}" class="text-xs text-sky-600 dark:text-sky-400 font-medium hover:underline flex items-center space-x-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path></svg>
+                <span>${c.phone}</span>
+               </a>` 
+            : '<span class="text-xs text-slate-400 dark:text-slate-500">Нет телефона</span>'}
+        </div>
+      </div>
+      
+      <div class="flex items-center justify-between md:justify-end space-x-4 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-700">
+        <div class="text-left md:text-right mr-1">
+          <span class="text-[10px] text-slate-400 uppercase tracking-wide">Баланс</span>
+          ${debtBadge}
+        </div>
+        <div class="flex items-center space-x-1.5">
+          ${editButton}
+          ${actionButton}
+        </div>
+      </div>
+    `;
+
+    custList.appendChild(item);
+  });
+}
+
+// ================= ACTION HANDLERS =================
+
+// Save Supabase Config
+async function saveSupabaseConfig(e) {
+  e.preventDefault();
+  const url = document.getElementById('supabase-url').value.trim();
+  const key = document.getElementById('supabase-key').value.trim();
+
+  showLoader(true);
+  const res = await window.db.setSupabaseConfig(url, key);
+  showLoader(false);
+
+  if (res.success) {
+    showNotification(res.message, 'success');
+    window.db.initSupabase();
+    fetchAndRenderAll();
+  } else {
+    showNotification(`Ошибка подключения: ${res.error}`, 'error');
+  }
+}
+
+// Sync Local DB with Supabase
+async function syncLocalData() {
+  if (!window.db.isCloud()) {
+    showNotification('Сначала подключите Supabase в настройках!', 'warning');
+    return;
+  }
+
+  const confirmSync = await showConfirm('Выгрузка в облако', 'Вы действительно хотите выгрузить локальные данные с этого устройства в облако? Это объединит существующие записи.');
+  if (!confirmSync) return;
+
+  showLoader(true);
+  const res = await window.db.syncLocalToCloud();
+  showLoader(false);
+
+  if (res.success) {
+    showNotification(res.message, 'success');
+    fetchAndRenderAll();
+  } else {
+    showNotification(`Ошибка синхронизации: ${res.error}`, 'error');
+  }
+}
+
+// Handle transaction confirmation
+async function handleTransactionSubmit(e) {
+  e.preventDefault();
+  
+  const p = state.selectedProduct;
+  const qty = parseInt(state.formQty);
+  const amount = state.formPrice * qty;
+  const type = state.activeModal; // 'purchase' or 'sale'
+  const payMethod = state.formPaymentMethod;
+  const custName = state.formCustomerName.trim();
+
+  if (qty <= 0) {
+    showNotification('Укажите количество больше нуля', 'warning');
+    return;
+  }
+
+  if (type === 'sale' && p.stock < qty) {
+    const proceed = await showConfirm('Недостаточно товара', `Остаток на складе (${p.stock} пачек) меньше, чем продается (${qty} пачек). Склад уйдет в ноль. Продолжить?`);
+    if (!proceed) return;
+  }
+
+  if (type === 'sale' && payMethod === 'debt' && !custName) {
+    showNotification('Для продажи в долг необходимо указать имя клиента!', 'warning');
+    return;
+  }
+
+  const newTrans = {
+    product_id: p.id,
+    type: type,
+    quantity: qty,
+    amount: amount,
+    payment_method: payMethod,
+    customer_name: payMethod === 'debt' ? custName : '',
+    timestamp: new Date().toISOString()
+  };
+
+  showLoader(true);
+  const res = await window.db.addTransaction(newTrans);
+  showLoader(false);
+
+  if (res) {
+    showNotification(type === 'sale' ? 'Продажа успешно проведена!' : 'Закуп успешно сохранен!', 'success');
+    closeModal();
+    fetchAndRenderAll();
+  } else {
+    showNotification('Ошибка проведения операции', 'error');
+  }
+}
+
+// Undo Transaction (delete with inventory reverse)
+async function handleUndoTransaction(id) {
+  const confirmUndo = await showConfirm('Отмена операции', 'Вы уверены, что хотите удалить эту операцию? Это отменит изменение остатка на складе и долга.');
+  if (!confirmUndo) return;
+
+  showLoader(true);
+  const res = await window.db.deleteTransaction(id);
+  showLoader(false);
+
+  if (res) {
+    showNotification('Запись удалена, склад и долги скорректированы.', 'success');
+    fetchAndRenderAll();
+  } else {
+    showNotification('Не удалось удалить запись', 'error');
+  }
+}
+
+// Delete product
+async function handleDeleteProduct(id) {
+  const p = state.products.find(prod => prod.id === id);
+  if (!p) return;
+
+  const confirmDelete = await showConfirm('Удалить товар со склада', `Удалить ${p.size} со склада? Это также сотрет всю историю операций с ним.`);
+  if (!confirmDelete) return;
+
+  showLoader(true);
+  const res = await window.db.deleteProduct(id);
+  showLoader(false);
+
+  if (res) {
+    showNotification('Товар успешно удален со склада', 'success');
+    fetchAndRenderAll();
+  } else {
+    showNotification('Ошибка при удалении товара', 'error');
+  }
+}
+
+// Handle Close Debt (Open Modal)
+async function handlePayDebt(id, name, amount) {
+  const modal = document.getElementById('pay-debt-modal');
+  if (!modal) return;
+
+  // Pre-fill inputs
+  document.getElementById('pay-debt-cust-id').value = id;
+  document.getElementById('pay-debt-cust-name').value = name;
+  document.getElementById('pay-debt-display-name').innerText = name;
+  document.getElementById('pay-debt-display-limit').innerText = formatMoney(amount);
+  
+  const amountInput = document.getElementById('pay-debt-amount');
+  amountInput.value = amount;
+  amountInput.max = amount;
+
+  // Setup default method highlight
+  const defaultMethod = state.settings ? state.settings.defaultPayment : 'card';
+  const methodToUse = defaultMethod === 'debt' ? 'card' : defaultMethod; // can't pay debt in debt!
+  state.payDebtMethod = methodToUse;
+
+  const payDebtMethodButtons = document.querySelectorAll('.pay-debt-method-btn');
+  payDebtMethodButtons.forEach(btn => {
+    const isTarget = btn.id.includes(methodToUse);
+    if (isTarget) {
+      btn.classList.remove('border-slate-200', 'dark:border-slate-700');
+      btn.classList.add('border-sky-600', 'bg-sky-50', 'text-sky-700', 'dark:bg-sky-950/40', 'dark:text-sky-400');
+    } else {
+      btn.classList.remove('border-sky-600', 'bg-sky-50', 'text-sky-700', 'dark:bg-sky-950/40', 'dark:text-sky-400');
+      btn.classList.add('border-slate-200', 'dark:border-slate-700');
+    }
+  });
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+// Handle pay-debt-form submission
+async function handlePayDebtSubmit(e) {
+  e.preventDefault();
+  
+  const id = document.getElementById('pay-debt-cust-id').value;
+  const name = document.getElementById('pay-debt-cust-name').value;
+  const amountPaid = parseFloat(document.getElementById('pay-debt-amount').value) || 0;
+  const method = state.payDebtMethod || 'card';
+
+  if (amountPaid <= 0) {
+    showNotification('Укажите сумму больше нуля', 'warning');
+    return;
+  }
+
+  showLoader(true);
+
+  // 1. Add general transaction without product_id
+  const newTrans = {
+    product_id: null,
+    type: 'sale',
+    quantity: 1,
+    amount: amountPaid,
+    payment_method: method,
+    customer_name: name,
+    timestamp: new Date().toISOString()
+  };
+
+  const res = await window.db.addTransaction(newTrans);
+  if (res) {
+    // 2. Adjust customer debt
+    await window.db.adjustCustomerDebt(name, -amountPaid);
+    
+    showLoader(false);
+    showNotification(`Внесено ${formatMoney(amountPaid)} для "${name}".`, 'success');
+    closeModal();
+    fetchAndRenderAll();
+  } else {
+    showLoader(false);
+    showNotification('Ошибка при обработке оплаты', 'error');
+  }
+}
+
+// Create / Edit Product
+async function handleSaveProduct(e) {
+  e.preventDefault();
+  const id = document.getElementById('prod-id').value;
+  const size = document.getElementById('prod-size').value.trim();
+  const purchase_price = parseFloat(document.getElementById('prod-purchase-price').value) || 0;
+  const selling_price = parseFloat(document.getElementById('prod-selling-price').value) || 0;
+  const stock = parseInt(document.getElementById('prod-stock').value) || 0;
+  const notes = document.getElementById('prod-notes').value.trim();
+
+  if (!size) {
+    showNotification('Укажите название или размер подгузника', 'warning');
+    return;
+  }
+
+  const productData = {
+    size,
+    purchase_price,
+    selling_price,
+    stock,
+    notes
+  };
+
+  if (id) {
+    productData.id = id;
+  }
+
+  showLoader(true);
+  const res = await window.db.saveProduct(productData);
+  showLoader(false);
+
+  if (res) {
+    showNotification(id ? 'Товар обновлен!' : 'Товар добавлен на склад!', 'success');
+    closeModal();
+    fetchAndRenderAll();
+  } else {
+    showNotification('Не удалось сохранить товар', 'error');
+  }
+}
+
+// ================= MODAL CONTROLLERS =================
+
+// Open transaction modal (Purchase / Sale)
+function openTransactionModal(productId, type) {
+  const p = state.products.find(prod => prod.id === productId);
+  if (!p) return;
+
+  state.selectedProduct = p;
+  state.activeModal = type;
+  
+  // Reset form values
+  state.formQty = 1;
+  state.formPaymentMethod = state.settings ? state.settings.defaultPayment : 'card';
+  state.formCustomerName = '';
+  state.formPrice = type === 'sale' ? p.selling_price : p.purchase_price;
+
+  // Render elements in modal
+  document.getElementById('trans-modal-title').innerText = type === 'sale' ? 'Оформить Продажу' : 'Зафиксировать Закуп';
+  document.getElementById('trans-prod-name').innerText = p.size;
+  document.getElementById('trans-prod-stock').innerText = p.stock;
+  
+  document.getElementById('trans-qty').value = state.formQty;
+  document.getElementById('trans-price').value = state.formPrice;
+
+  // Show/Hide fields based on type
+  const saleFields = document.getElementById('trans-sale-fields');
+  if (type === 'sale') {
+    saleFields.classList.remove('hidden');
+    // Highlight default payment button
+    const defaultMethod = state.settings ? state.settings.defaultPayment : 'card';
+    const payButtons = document.querySelectorAll('.pay-method-btn');
+    payButtons.forEach(btn => {
+      if (btn.getAttribute('data-method') === defaultMethod) {
+        btn.classList.add('border-sky-600', 'bg-sky-50', 'text-sky-700');
+      } else {
+        btn.classList.remove('border-sky-600', 'bg-sky-50', 'text-sky-700');
+      }
+    });
+    const debtInputContainer = document.getElementById('debt-customer-container');
+    if (defaultMethod === 'debt') {
+      debtInputContainer.classList.remove('hidden');
+    } else {
+      debtInputContainer.classList.add('hidden');
+    }
+  } else {
+    saleFields.classList.add('hidden');
+  }
+
+  // Update total preview
+  updateTransactionTotal();
+
+  // Show Modal
+  const modal = document.getElementById('transaction-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+// Open Product Form Modal
+function openProductModal(productId) {
+  const modal = document.getElementById('product-modal');
+  const title = document.getElementById('product-modal-title');
+  
+  // Clear form
+  document.getElementById('product-form').reset();
+  document.getElementById('prod-id').value = '';
+  
+  // Stock field is only editable on creation to prevent errors. On edit, they should use purchase/sale
+  const stockField = document.getElementById('prod-stock-container');
+
+  if (productId) {
+    const p = state.products.find(prod => prod.id === productId);
+    if (p) {
+      title.innerText = 'Редактировать Товар';
+      document.getElementById('prod-id').value = p.id;
+      document.getElementById('prod-size').value = p.size;
+      document.getElementById('prod-purchase-price').value = p.purchase_price;
+      document.getElementById('prod-selling-price').value = p.selling_price;
+      document.getElementById('prod-stock').value = p.stock;
+      document.getElementById('prod-notes').value = p.notes || '';
+      stockField.classList.add('hidden'); // hide stock on edit
+    }
+  } else {
+    title.innerText = 'Новый Размер подгузников';
+    stockField.classList.remove('hidden'); // show stock on create
+  }
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeModal() {
+  document.querySelectorAll('.modal-overlay').forEach(modal => {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  });
+  state.selectedProduct = null;
+  state.activeModal = null;
+}
+
+// Setup Form Helper buttons: custom increments, payment selection
+function setupFormHelpers() {
+  // Quantity helpers
+  document.getElementById('qty-minus-1').onclick = () => adjustQty(state.settings ? -state.settings.qtyBtn1 : -1);
+  document.getElementById('qty-plus-1').onclick = () => adjustQty(state.settings ? state.settings.qtyBtn1 : 1);
+  document.getElementById('qty-plus-5').onclick = () => adjustQty(state.settings ? state.settings.qtyBtn2 : 5);
+  
+  document.getElementById('trans-qty').oninput = (e) => {
+    state.formQty = parseInt(e.target.value) || 1;
+    updateTransactionTotal();
+  };
+
+  document.getElementById('trans-price').oninput = (e) => {
+    state.formPrice = parseFloat(e.target.value) || 0;
+    updateTransactionTotal();
+  };
+
+  // Payment method selection
+  const payButtons = document.querySelectorAll('.pay-method-btn');
+  payButtons.forEach(btn => {
+    btn.onclick = () => {
+      payButtons.forEach(b => b.classList.remove('border-sky-600', 'bg-sky-50', 'text-sky-700'));
+      btn.classList.add('border-sky-600', 'bg-sky-50', 'text-sky-700');
+      
+      const method = btn.getAttribute('data-method');
+      state.formPaymentMethod = method;
+
+      const debtInputContainer = document.getElementById('debt-customer-container');
+      if (method === 'debt') {
+        debtInputContainer.classList.remove('hidden');
+        debtInputContainer.classList.add('animate-slide-up');
+      } else {
+        debtInputContainer.classList.add('hidden');
+      }
+    };
+  });
+
+  // Customer Name binding
+  document.getElementById('trans-customer-name').oninput = (e) => {
+    state.formCustomerName = e.target.value;
+  };
+
+  // Confirm button
+  document.getElementById('trans-submit-btn').onclick = handleTransactionSubmit;
+  document.getElementById('trans-cancel-btn').onclick = closeModal;
+  document.getElementById('prod-cancel-btn').onclick = closeModal;
+}
+
+function adjustQty(amount) {
+  const current = parseInt(state.formQty) || 1;
+  const updated = Math.max(1, current + amount);
+  state.formQty = updated;
+  document.getElementById('trans-qty').value = updated;
+  updateTransactionTotal();
+}
+
+function updateTransactionTotal() {
+  const total = state.formQty * state.formPrice;
+  document.getElementById('trans-total-preview').innerText = formatMoney(total);
+}
+
+// ================= SHIFT REPORT GENERATION =================
+
+function generateShiftReport() {
+  const timeString = new Date().toLocaleString('ru-RU');
+  
+  // Calculate statistics
+  const purchasesTotal = state.transactions
+    .filter(t => t.type === 'purchase')
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  const salesTotal = state.transactions
+    .filter(t => t.type === 'sale' && t.product_id)
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  // Sales count by product size
+  const salesSummary = {};
+  state.transactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
+    const prod = state.products.find(p => p.id === t.product_id);
+    const name = prod ? prod.size : 'Удаленный товар';
+    salesSummary[name] = (salesSummary[name] || 0) + t.quantity;
+  });
+
+  let profitTotal = 0;
+  state.transactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
+    const prod = state.products.find(p => p.id === t.product_id);
+    const cost = prod ? parseFloat(prod.purchase_price) : 0;
+    profitTotal += parseFloat(t.amount) - (cost * t.quantity);
+  });
+
+  const cashSales = state.transactions
+    .filter(t => t.type === 'sale' && t.payment_method === 'cash')
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  const cardSales = state.transactions
+    .filter(t => t.type === 'sale' && t.payment_method === 'card')
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  const debtSales = state.transactions
+    .filter(t => t.type === 'sale' && t.payment_method === 'debt')
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  // Build report string
+  let reportText = `🦈 *Отчет по продажам "Baby Shark"* 🍼\n`;
+  reportText += `📅 _Дата смены: ${timeString}_\n`;
+  reportText += `--------------------------------------\n\n`;
+  
+  reportText += `📦 *Продано товаров за смену:*\n`;
+  let totalPacks = 0;
+  for (const [prodName, qty] of Object.entries(salesSummary)) {
+    reportText += `• ${prodName}: *${qty} шт.*\n`;
+    totalPacks += qty;
+  }
+  
+  if (totalPacks === 0) {
+    reportText += `• _Нет продаж за смену_\n`;
+  }
+  
+  reportText += `\n💵 *Детализация кассы (Выручка):*\n`;
+  reportText += `  • Наличные: *${formatMoney(cashSales)}*\n`;
+  reportText += `  • Карта: *${formatMoney(cardSales)}*\n`;
+  reportText += `  • В долг: *${formatMoney(debtSales)}*\n`;
+  reportText += `💰 *Итого Выручка:* *${formatMoney(salesTotal)}*\n\n`;
+  
+  reportText += `📈 *Чистая прибыль:* *${formatMoney(profitTotal)}*\n`;
+  reportText += `📉 *Сумма закупок за смену:* *${formatMoney(purchasesTotal)}*\n\n`;
+  reportText += `--------------------------------------\n`;
+  reportText += `🦈 _Создано в приложении Baby Shark Sales Tracker_`;
+
+  // Display Report in Share Modal
+  const modal = document.getElementById('report-modal');
+  const textarea = document.getElementById('report-text-area');
+  
+  textarea.value = reportText;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+
+  // Copy to clipboard
+  document.getElementById('copy-report-btn').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(reportText);
+      showNotification('Отчет скопирован в буфер обмена!', 'success');
+    } catch (err) {
+      // Fallback selection copy
+      textarea.select();
+      document.execCommand('copy');
+      showNotification('Отчет скопирован!', 'success');
+    }
+  };
+
+  // Share WhatsApp
+  document.getElementById('share-wa-btn').onclick = () => {
+    const encodedText = encodeURIComponent(reportText.replace(/\*/g, '')); // Remove markdown asterisks for simple SMS formatting
+    window.open(`https://api.whatsapp.com/send?text=${encodedText}`, '_blank');
+  };
+
+  // Share Telegram
+  document.getElementById('share-tg-btn').onclick = () => {
+    const encodedText = encodeURIComponent(reportText);
+    window.open(`https://t.me/share/url?url=${encodedText}`, '_blank');
+  };
+  
+  document.getElementById('report-close-btn').onclick = () => {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  };
+}
+
+// ================= NOTIFICATION AND LOADER HELPERS =================
+
+function showNotification(message, type = 'info') {
+  const toast = document.createElement('div');
+  toast.className = `fixed top-5 left-1/2 -translate-x-1/2 z-50 flex items-center space-x-2 px-4 py-3 rounded-2xl shadow-lg border text-sm font-semibold transition-all duration-300 transform -translate-y-5 opacity-0 ${
+    type === 'success' ? 'bg-emerald-50 border-emerald-100 text-emerald-800' :
+    type === 'error' ? 'bg-rose-50 border-rose-100 text-rose-800' :
+    type === 'warning' ? 'bg-amber-50 border-amber-100 text-amber-800' :
+    'bg-sky-50 border-sky-100 text-sky-800'
+  }`;
+
+  const icon = type === 'success' 
+    ? `<svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`
+    : type === 'error'
+    ? `<svg class="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`
+    : `<svg class="w-5 h-5 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+
+  toast.innerHTML = `${icon}<span>${message}</span>`;
+  document.body.appendChild(toast);
+
+  // Trigger animation
+  setTimeout(() => {
+    toast.classList.remove('-translate-y-5', 'opacity-0');
+    toast.classList.add('translate-y-0', 'opacity-100');
+  }, 10);
+
+  // Auto remove
+  setTimeout(() => {
+    toast.classList.remove('translate-y-0', 'opacity-100');
+    toast.classList.add('-translate-y-5', 'opacity-0');
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
+}
+
+function showLoader(visible) {
+  const loader = document.getElementById('global-loader');
+  if (!loader) return;
+  if (visible) {
+    loader.classList.remove('hidden');
+    loader.classList.add('flex');
+  } else {
+    loader.classList.add('hidden');
+    loader.classList.remove('flex');
+  }
+}
+window.showNotification = showNotification;
+
+// ================= NEW HELPERS FOR ACCESS CODES, DEBTORS AND SETTINGS =================
+
+function showActivationScreen() {
+  document.getElementById('auth-screen').classList.add('hidden');
+  document.getElementById('app-screen').classList.add('hidden');
+  document.getElementById('activation-screen').classList.remove('hidden');
+  document.getElementById('activation-screen').classList.add('flex');
+  document.getElementById('chat-toggle').classList.add('hidden');
+}
+
+async function handleActivationSubmit(e) {
+  e.preventDefault();
+  const code = document.getElementById('activation-code').value;
+  showLoader(true);
+  const res = await window.db.verifyAndUseCode(code);
+  showLoader(false);
+  if (res.success) {
+    showNotification(res.message, 'success');
+    showAppScreen();
+    fetchAndRenderAll();
+  } else {
+    showNotification(res.error || 'Ошибка активации', 'error');
+  }
+}
+
+function openCustomerModal(customerId) {
+  const modal = document.getElementById('customer-modal');
+  const title = modal.querySelector('h3');
+  document.getElementById('customer-form').reset();
+  document.getElementById('cust-id').value = '';
+  document.getElementById('cust-debt').value = 0;
+
+  if (customerId) {
+    const c = state.customers.find(cust => cust.id === customerId);
+    if (c) {
+      title.innerText = 'Редактировать должника';
+      document.getElementById('cust-id').value = c.id;
+      document.getElementById('cust-name').value = c.name;
+      document.getElementById('cust-phone').value = c.phone || '';
+      document.getElementById('cust-debt').value = c.debt_amount || 0;
+    }
+  } else {
+    title.innerText = 'Новый Должник / Контакт';
+  }
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+async function handleSaveCustomer(e) {
+  e.preventDefault();
+  const id = document.getElementById('cust-id').value;
+  const name = document.getElementById('cust-name').value.trim();
+  const phone = document.getElementById('cust-phone').value.trim();
+  const debt = parseFloat(document.getElementById('cust-debt').value) || 0;
+
+  if (!name) {
+    showNotification('Введите имя клиента', 'warning');
+    return;
+  }
+
+  showLoader(true);
+  let res;
+  if (id) {
+    const c = state.customers.find(cust => cust.id === id);
+    if (c) {
+      c.name = name;
+      c.phone = phone;
+      c.debt_amount = debt;
+      res = await window.db.updateCustomer(c);
+    }
+  } else {
+    res = await window.db.addCustomer(name, phone, debt);
+  }
+  showLoader(false);
+
+  if (res) {
+    showNotification('Данные клиента сохранены!', 'success');
+    closeModal();
+    fetchAndRenderAll();
+  } else {
+    showNotification('Не удалось сохранить клиента', 'error');
+  }
+}
+
+async function handleDeleteCustomer(id, name) {
+  const confirmDelete = await showConfirm('Удалить контакт', `Вы уверены, что хотите удалить "${name}"?`);
+  if (!confirmDelete) return;
+
+  showLoader(true);
+  let success = false;
+  if (window.db.isCloud()) {
+    try {
+      const { error } = await window.db.supabase
+        .from('customers')
+        .delete()
+        .eq('id', id);
+      success = !error;
+    } catch (e) {
+      console.error('Supabase customer delete failed', e);
+    }
+  } else {
+    const key = `baby_shark_user_${state.currentUser.id}_customers`;
+    let customers = JSON.parse(localStorage.getItem(key) || '[]');
+    const lenBefore = customers.length;
+    customers = customers.filter(c => c.id !== id);
+    localStorage.setItem(key, JSON.stringify(customers));
+    success = customers.length < lenBefore;
+  }
+  showLoader(false);
+
+  if (success) {
+    showNotification('Контакт успешно удален', 'success');
+    fetchAndRenderAll();
+  } else {
+    showNotification('Не удалось удалить контакт', 'error');
+  }
+}
+
+// Seller settings logic
+function loadSellerSettings() {
+  if (!state.currentUser) return;
+  const defaults = {
+    darkMode: false,
+    hideProfit: false,
+    qtyBtn1: 1,
+    qtyBtn2: 5,
+    defaultPayment: 'card'
+  };
+
+  const key = `baby_shark_settings_${state.currentUser.id}`;
+  const stored = localStorage.getItem(key);
+  let settings = defaults;
+  if (stored) {
+    try {
+      settings = { ...defaults, ...JSON.parse(stored) };
+    } catch (e) {}
+  }
+  state.settings = settings;
+
+  // Pre-fill inputs in Settings modal
+  const dm = document.getElementById('modal-settings-dark-mode');
+  const hp = document.getElementById('modal-settings-hide-profit');
+  const q1 = document.getElementById('modal-settings-qty-btn-1');
+  const q2 = document.getElementById('modal-settings-qty-btn-2');
+  const dp = document.getElementById('modal-settings-default-payment');
+
+  if (dm) dm.checked = settings.darkMode;
+  if (hp) hp.checked = settings.hideProfit;
+  if (q1) q1.value = settings.qtyBtn1;
+  if (q2) q2.value = settings.qtyBtn2;
+  if (dp) dp.value = settings.defaultPayment;
+
+  // Also pre-fill mobile/pc bottom card email display
+  const emPC = document.getElementById('user-email-display-pc');
+  const emMob = document.getElementById('user-email-display');
+  if (emPC) emPC.innerText = state.currentUser.email;
+  if (emMob) emMob.innerText = state.currentUser.email;
+
+  applySellerSettings();
+}
+
+function applySellerSettings() {
+  const settings = state.settings;
+  if (!settings) return;
+
+  // 1. Dark Mode
+  if (settings.darkMode) {
+    document.documentElement.classList.add('dark');
+    document.body.classList.add('dark', 'bg-slate-900', 'text-slate-100');
+    document.body.classList.remove('bg-slate-50', 'text-slate-800');
+  } else {
+    document.documentElement.classList.remove('dark');
+    document.body.classList.remove('dark', 'bg-slate-900', 'text-slate-100');
+    document.body.classList.add('bg-slate-50', 'text-slate-800');
+  }
+
+  // 2. Hide Profit Card on shifts page
+  const profitCard = document.getElementById('profit-sum')?.closest('.bg-white');
+  if (profitCard) {
+    if (settings.hideProfit) {
+      profitCard.classList.add('hidden');
+    } else {
+      profitCard.classList.remove('hidden');
+    }
+  }
+
+  // 3. Update Transaction modal helper quantity buttons labels
+  const btn1 = document.getElementById('qty-plus-1');
+  const btn5 = document.getElementById('qty-plus-5');
+  if (btn1) btn1.innerText = `+${settings.qtyBtn1}`;
+  if (btn5) btn5.innerText = `+${settings.qtyBtn2}`;
+}
+
+async function saveSellerSettings(e) {
+  if (e) e.preventDefault();
+  if (!state.currentUser) return;
+
+  const darkMode = document.getElementById('modal-settings-dark-mode').checked;
+  const hideProfit = document.getElementById('modal-settings-hide-profit').checked;
+  const qtyBtn1 = parseInt(document.getElementById('modal-settings-qty-btn-1').value) || 1;
+  const qtyBtn2 = parseInt(document.getElementById('modal-settings-qty-btn-2').value) || 5;
+  const defaultPayment = document.getElementById('modal-settings-default-payment').value;
+
+  state.settings = { darkMode, hideProfit, qtyBtn1, qtyBtn2, defaultPayment };
+
+  const key = `baby_shark_settings_${state.currentUser.id}`;
+  localStorage.setItem(key, JSON.stringify(state.settings));
+
+  applySellerSettings();
+  closeModal();
+  showNotification('Настройки продавца сохранены!', 'success');
+}
+
+// Admin panel rendering
+async function renderAdminPanel() {
+  showLoader(true);
+  const stats = await window.db.getGlobalStats();
+  const codes = await window.db.getSellerCodes();
+  showLoader(false);
+
+  // Pre-fill Cloud Settings URL and Key
+  const config = window.db.getSupabaseConfig();
+  if (config) {
+    const urlInput = document.getElementById('supabase-url');
+    const keyInput = document.getElementById('supabase-key');
+    if (urlInput) urlInput.value = config.url || '';
+    if (keyInput) keyInput.value = config.key || '';
+  }
+
+  const isCloud = window.db.isCloud();
+  const statusEl = document.getElementById('supabase-status-badge');
+  const syncBtn = document.getElementById('sync-db-btn');
+  const detailsEl = document.getElementById('supabase-details');
+
+  if (statusEl) {
+    if (isCloud) {
+      statusEl.innerHTML = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+        <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full mr-1.5 animate-pulse"></span> Подключено к Supabase (Облако)
+      </span>`;
+      if (syncBtn) syncBtn.classList.remove('hidden');
+      if (detailsEl) detailsEl.innerHTML = `<p class="text-xs text-slate-400 mt-2">Ваша база данных автоматически изолируется и шифруется с помощью RLS политик. Данные других пользователей вам недоступны.</p>`;
+    } else {
+      statusEl.innerHTML = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">
+        <span class="w-1.5 h-1.5 bg-sky-400 rounded-full mr-1.5"></span> Локальный режим (localStorage)
+      </span>`;
+      if (syncBtn) syncBtn.classList.add('hidden');
+      if (detailsEl) detailsEl.innerHTML = `<p class="text-xs text-slate-400 mt-2">Приложение сохраняет все данные только на вашем смартфоне. Данные изолированы по учетным записям внутри этого устройства.</p>`;
+    }
+  }
+
+  if (stats) {
+    document.getElementById('admin-total-sales').innerText = formatMoney(stats.totalSales);
+    document.getElementById('admin-total-purchases').innerText = formatMoney(stats.totalPurchases);
+    
+    const profitEl = document.getElementById('admin-total-profit');
+    profitEl.innerText = formatMoney(stats.netProfit);
+    if (stats.netProfit < 0) {
+      profitEl.className = 'text-xl md:text-2xl font-extrabold text-red-600 font-brand';
+    } else {
+      profitEl.className = 'text-xl md:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-brand';
+    }
+
+    document.getElementById('admin-total-sellers').innerText = stats.totalSellers;
+
+    // Render sellers stats list
+    const sellersStatsList = document.getElementById('admin-sellers-stats-list');
+    if (sellersStatsList) {
+      sellersStatsList.innerHTML = '';
+      if (!stats.sellers || stats.sellers.length === 0) {
+        sellersStatsList.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-4 text-center text-slate-400 dark:text-slate-500">Нет данных по продавцам.</td>
+          </tr>`;
+      } else {
+        stats.sellers.forEach(s => {
+          const tr = document.createElement('tr');
+          tr.className = 'border-b border-slate-100 dark:border-slate-700';
+          tr.innerHTML = `
+            <td class="py-3 px-2 font-semibold text-slate-800 dark:text-slate-300 text-xs md:text-sm truncate max-w-[150px]" title="${s.email}">${s.email} ${s.is_admin ? '<span class="text-[9px] bg-sky-50 text-sky-600 px-1.5 py-0.5 rounded-md font-bold ml-1">Админ</span>' : ''}</td>
+            <td class="py-3 px-2 text-slate-700 dark:text-slate-300 text-xs md:text-sm font-brand font-bold">${formatMoney(s.sales)}</td>
+            <td class="py-3 px-2 text-emerald-600 dark:text-emerald-400 text-xs md:text-sm font-brand font-bold">${formatMoney(s.profit)}</td>
+            <td class="py-3 px-2 text-rose-600 dark:text-rose-400 text-xs md:text-sm font-brand font-bold">${formatMoney(s.debt)}</td>
+            <td class="py-3 px-2 text-slate-500 dark:text-slate-400 text-xs md:text-sm">${s.packsSold} шт.</td>
+          `;
+          sellersStatsList.appendChild(tr);
+        });
+      }
+    }
+  }
+
+  // Render seller codes
+  const codesList = document.getElementById('admin-codes-list');
+  codesList.innerHTML = '';
+
+  if (codes.length === 0) {
+    codesList.innerHTML = `
+      <tr>
+        <td colspan="4" class="py-4 text-center text-slate-400 dark:text-slate-500">Коды еще не сгенерированы. Нажмите "+ Сгенерировать код" вверху.</td>
+      </tr>`;
+  } else {
+    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    
+    codes.forEach(c => {
+      let userEmail = '—';
+      if (c.user_id) {
+        if (c.user_id.startsWith('local_')) {
+          const acc = accounts.find(a => a.id === c.user_id);
+          userEmail = acc ? acc.email : 'Продавец';
+        } else {
+          userEmail = `ID: ${c.user_id.substring(0, 8)}...`;
+        }
+      }
+
+      const isUsed = !!c.user_id;
+      const statusBadge = isUsed
+        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400">Использован</span>`
+        : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">Свободен</span>`;
+
+      const dateCreated = new Date(c.created_at).toLocaleDateString([], { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+      const tr = document.createElement('tr');
+      tr.className = 'border-b border-slate-100 dark:border-slate-700';
+      tr.innerHTML = `
+        <td class="py-3.5 px-2 font-mono font-bold tracking-widest text-sm text-sky-600 dark:text-sky-400">${c.code}</td>
+        <td class="py-3.5 px-2">${statusBadge}</td>
+        <td class="py-3.5 px-2 font-medium text-slate-500 dark:text-slate-400 text-xs">${userEmail}</td>
+        <td class="py-3.5 px-2 text-slate-400 text-xs">${dateCreated}</td>
+      `;
+      codesList.appendChild(tr);
+    });
+  }
+}
+
+async function handleGenerateSellerCode() {
+  showLoader(true);
+  const res = await window.db.generateSellerCode();
+  showLoader(false);
+  if (res.success) {
+    showNotification('Код доступа успешно сгенерирован!', 'success');
+    renderAdminPanel();
+  } else {
+    showNotification(res.error || 'Не удалось сгенерировать код', 'error');
+  }
+}

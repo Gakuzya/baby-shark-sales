@@ -1,0 +1,1031 @@
+// Database Abstraction Layer for Baby Shark Sales Tracker
+// Supports local-first storage (localStorage) and cloud sync (Supabase)
+
+// Helper to hash password locally using Web Crypto API
+async function hashPassword(password) {
+  const utf8 = new TextEncoder().encode(password);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', utf8);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+class DatabaseManager {
+  constructor() {
+    this.currentUser = null;
+    this.supabase = null;
+    this.onAuthCallback = null;
+    
+    // Load existing session if any
+    this.loadSession();
+    // Initialize Supabase if credentials exist
+    this.initSupabase();
+  }
+
+  // Set auth state change listener
+  onAuthStateChange(callback) {
+    this.onAuthCallback = callback;
+    // Immediate invocation with current state
+    if (callback) callback(this.currentUser);
+  }
+
+  // Trigger auth state callback
+  triggerAuthChange() {
+    if (this.onAuthCallback) {
+      this.onAuthCallback(this.currentUser);
+    }
+  }
+
+  // Load user session from localStorage
+  loadSession() {
+    const session = localStorage.getItem('baby_shark_session');
+    if (session) {
+      try {
+        this.currentUser = JSON.parse(session);
+      } catch (e) {
+        console.error('Failed to parse session', e);
+        this.currentUser = null;
+      }
+    }
+  }
+
+  // Initialize Supabase client if configured
+  initSupabase() {
+    const config = this.getSupabaseConfig();
+    if (config && config.url && config.key && window.supabase) {
+      try {
+        this.supabase = window.supabase.createClient(config.url, config.key);
+        console.log('Supabase successfully initialized');
+      } catch (e) {
+        console.error('Failed to initialize Supabase client:', e);
+        this.supabase = null;
+      }
+    } else {
+      this.supabase = null;
+    }
+  }
+
+  // Get Supabase configuration
+  getSupabaseConfig() {
+    const config = localStorage.getItem('baby_shark_supabase_config');
+    if (config) {
+      try {
+        return JSON.parse(config);
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  // Set Supabase configuration
+  async setSupabaseConfig(url, key) {
+    if (!url || !key) {
+      localStorage.removeItem('baby_shark_supabase_config');
+      this.supabase = null;
+      return { success: true, message: 'Cloud configuration removed. Reverted to Local storage.' };
+    }
+
+    try {
+      // Test connection
+      if (window.supabase) {
+        const testClient = window.supabase.createClient(url, key);
+        // Just verify client creation
+        localStorage.setItem('baby_shark_supabase_config', JSON.stringify({ url, key }));
+        this.supabase = testClient;
+        
+        // If logged in, we try to sync / verify
+        return { success: true, message: 'Supabase connected successfully!' };
+      } else {
+        throw new Error('Supabase SDK not loaded');
+      }
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  }
+
+  isCloud() {
+    return this.supabase !== null && this.currentUser !== null;
+  }
+
+  // ================= AUTHENTICATION =================
+
+  async signUp(email, password) {
+    const normalizedEmail = email.trim().toLowerCase();
+    
+    // Cloud Auth if Supabase is connected
+    if (this.supabase) {
+      try {
+        const { data, error } = await this.supabase.auth.signUp({
+          email: normalizedEmail,
+          password: password
+        });
+        if (error) throw error;
+        
+        this.currentUser = {
+          id: data.user.id,
+          email: data.user.email,
+          provider: 'supabase'
+        };
+        localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
+        this.triggerAuthChange();
+        return { success: true, user: this.currentUser };
+      } catch (e) {
+        return { success: false, error: e.message };
+      }
+    }
+
+    // Local Storage Auth Fallback
+    try {
+      const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+      const userExists = accounts.some(acc => acc.email === normalizedEmail);
+      
+      if (userExists) {
+        return { success: false, error: 'Пользователь с таким email уже существует' };
+      }
+
+      const passwordHash = await hashPassword(password);
+      const userId = 'local_' + Math.random().toString(36).substr(2, 9);
+      const isFirst = accounts.length === 0;
+      const newUser = { id: userId, email: normalizedEmail, passwordHash, is_admin: isFirst };
+      
+      accounts.push(newUser);
+      localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
+      
+      this.currentUser = { id: userId, email: normalizedEmail, provider: 'local' };
+      localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
+      
+      // Initialize default products for new local user
+      this.initializeDefaultData(userId);
+
+      this.triggerAuthChange();
+      return { success: true, user: this.currentUser };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  }
+
+  async signIn(email, password) {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Cloud Auth if Supabase is connected
+    if (this.supabase) {
+      try {
+        const { data, error } = await this.supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password: password
+        });
+        if (error) throw error;
+
+        this.currentUser = {
+          id: data.user.id,
+          email: data.user.email,
+          provider: 'supabase'
+        };
+        localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
+        this.triggerAuthChange();
+        return { success: true, user: this.currentUser };
+      } catch (e) {
+        return { success: false, error: e.message };
+      }
+    }
+
+    // Local Storage Auth Fallback
+    try {
+      const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+      const passwordHash = await hashPassword(password);
+      
+      const user = accounts.find(acc => acc.email === normalizedEmail && acc.passwordHash === passwordHash);
+      
+      if (!user) {
+        return { success: false, error: 'Неверный email или пароль' };
+      }
+
+      this.currentUser = { id: user.id, email: user.email, provider: 'local' };
+      localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
+      this.triggerAuthChange();
+      return { success: true, user: this.currentUser };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  }
+
+  async signOut() {
+    if (this.supabase) {
+      await this.supabase.auth.signOut();
+    }
+    this.currentUser = null;
+    localStorage.removeItem('baby_shark_session');
+    this.triggerAuthChange();
+    return { success: true };
+  }
+
+  getCurrentUser() {
+    return this.currentUser;
+  }
+
+  // Load template products so that the user has something to see instantly
+  initializeDefaultData(userId) {
+    const defaultProducts = [
+      { id: 'p1', size: 'Размер 1 (2-5 кг)', stock: 5, purchase_price: 3500, selling_price: 4500, notes: 'Для новорожденных' },
+      { id: 'p2', size: 'Размер 2 (3-6 кг)', stock: 2, purchase_price: 3800, selling_price: 4800, notes: 'Малый размер' },
+      { id: 'p3', size: 'Размер 3 (4-9 кг)', stock: 8, purchase_price: 4200, selling_price: 5500, notes: 'Самый ходовой' },
+      { id: 'p4', size: 'Размер 4 (7-18 кг)', stock: 12, purchase_price: 4500, selling_price: 6000, notes: 'Средний размер' },
+      { id: 'p5', size: 'Размер 5 (11-25 кг)', stock: 1, purchase_price: 4800, selling_price: 6500, notes: 'Крупный размер' }
+    ];
+    localStorage.setItem(`baby_shark_user_${userId}_products`, JSON.stringify(defaultProducts));
+    
+    // Initial Transaction History
+    const defaultTransactions = [
+      { id: 't1', product_id: 'p3', type: 'purchase', quantity: 10, amount: 42000, payment_method: 'card', customer_name: '', timestamp: new Date(Date.now() - 3600000 * 5).toISOString() },
+      { id: 't2', product_id: 'p3', type: 'sale', quantity: 2, amount: 11000, payment_method: 'cash', customer_name: '', timestamp: new Date(Date.now() - 3600000 * 2).toISOString() },
+      { id: 't3', product_id: 'p2', type: 'sale', quantity: 1, amount: 4800, payment_method: 'debt', customer_name: 'Алия (соседка)', timestamp: new Date(Date.now() - 3600000).toISOString() }
+    ];
+    localStorage.setItem(`baby_shark_user_${userId}_transactions`, JSON.stringify(defaultTransactions));
+
+    // Initial Customers list
+    const defaultCustomers = [
+      { id: 'c1', name: 'Алия (соседка)', phone: '+7 707 123 4567', debt_amount: 4800 }
+    ];
+    localStorage.setItem(`baby_shark_user_${userId}_customers`, JSON.stringify(defaultCustomers));
+  }
+
+  // ================= PRODUCTS CRUD =================
+
+  async getProducts() {
+    if (!this.currentUser) return [];
+
+    if (this.isCloud()) {
+      try {
+        const { data, error } = await this.supabase
+          .from('products')
+          .select('*')
+          .order('size', { ascending: true });
+        if (error) throw error;
+        return data;
+      } catch (e) {
+        console.error('Supabase getProducts failed, falling back to local cache', e);
+      }
+    }
+
+    // Local Storage
+    const key = `baby_shark_user_${this.currentUser.id}_products`;
+    const products = JSON.parse(localStorage.getItem(key) || '[]');
+    return products.sort((a, b) => a.size.localeCompare(b.size));
+  }
+
+  async saveProduct(product) {
+    if (!this.currentUser) return null;
+
+    if (this.isCloud()) {
+      try {
+        const productData = {
+          ...product,
+          user_id: this.currentUser.id
+        };
+        
+        let result;
+        if (product.id) {
+          result = await this.supabase
+            .from('products')
+            .update(productData)
+            .eq('id', product.id)
+            .select();
+        } else {
+          delete productData.id; // Let DB generate UUID
+          result = await this.supabase
+            .from('products')
+            .insert(productData)
+            .select();
+        }
+        if (result.error) throw result.error;
+        return result.data[0];
+      } catch (e) {
+        console.error('Supabase saveProduct failed', e);
+        return null;
+      }
+    }
+
+    // Local Storage
+    const key = `baby_shark_user_${this.currentUser.id}_products`;
+    const products = JSON.parse(localStorage.getItem(key) || '[]');
+
+    if (product.id) {
+      const idx = products.findIndex(p => p.id === product.id);
+      if (idx !== -1) {
+        products[idx] = { ...products[idx], ...product };
+      }
+    } else {
+      product.id = 'prod_' + Math.random().toString(36).substr(2, 9);
+      products.push(product);
+    }
+    
+    localStorage.setItem(key, JSON.stringify(products));
+    return product;
+  }
+
+  async deleteProduct(productId) {
+    if (!this.currentUser) return false;
+
+    if (this.isCloud()) {
+      try {
+        const { error } = await this.supabase
+          .from('products')
+          .delete()
+          .eq('id', productId);
+        if (error) throw error;
+        return true;
+      } catch (e) {
+        console.error('Supabase deleteProduct failed', e);
+        return false;
+      }
+    }
+
+    // Local Storage
+    const key = `baby_shark_user_${this.currentUser.id}_products`;
+    let products = JSON.parse(localStorage.getItem(key) || '[]');
+    const lengthBefore = products.length;
+    products = products.filter(p => p.id !== productId);
+    localStorage.setItem(key, JSON.stringify(products));
+    return products.length < lengthBefore;
+  }
+
+  // ================= TRANSACTIONS CRUD =================
+
+  async getTransactions() {
+    if (!this.currentUser) return [];
+
+    if (this.isCloud()) {
+      try {
+        const { data, error } = await this.supabase
+          .from('transactions')
+          .select('*')
+          .order('timestamp', { ascending: false });
+        if (error) throw error;
+        return data;
+      } catch (e) {
+        console.error('Supabase getTransactions failed', e);
+      }
+    }
+
+    // Local Storage
+    const key = `baby_shark_user_${this.currentUser.id}_transactions`;
+    return JSON.parse(localStorage.getItem(key) || '[]')
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  }
+
+  async addTransaction(transaction) {
+    if (!this.currentUser) return null;
+
+    if (transaction.product_id) {
+      // Adjust product stock in DB
+      const products = await this.getProducts();
+      const product = products.find(p => p.id === transaction.product_id);
+      if (!product) return null;
+
+      let newStock = product.stock;
+      if (transaction.type === 'purchase') {
+        newStock += transaction.quantity;
+      } else if (transaction.type === 'sale') {
+        newStock = Math.max(0, newStock - transaction.quantity);
+      }
+
+      // Update Product Stock
+      product.stock = newStock;
+      await this.saveProduct(product);
+    }
+
+    // Adjust Customer Debt if transaction is sale and in debt
+    if (transaction.type === 'sale' && transaction.payment_method === 'debt' && transaction.customer_name) {
+      await this.adjustCustomerDebt(transaction.customer_name, parseFloat(transaction.amount));
+    }
+
+    // Save Transaction
+    if (this.isCloud()) {
+      try {
+        const transData = {
+          ...transaction,
+          user_id: this.currentUser.id
+        };
+        delete transData.id; // DB auto-gen
+        
+        const { data, error } = await this.supabase
+          .from('transactions')
+          .insert(transData)
+          .select();
+          
+        if (error) throw error;
+        return data[0];
+      } catch (e) {
+        console.error('Supabase addTransaction failed', e);
+        return null;
+      }
+    }
+
+    // Local Storage
+    const transKey = `baby_shark_user_${this.currentUser.id}_transactions`;
+    const transactions = JSON.parse(localStorage.getItem(transKey) || '[]');
+    
+    transaction.id = 'trans_' + Math.random().toString(36).substr(2, 9);
+    if (!transaction.timestamp) {
+      transaction.timestamp = new Date().toISOString();
+    }
+    transactions.push(transaction);
+    localStorage.setItem(transKey, JSON.stringify(transactions));
+    
+    return transaction;
+  }
+
+  async deleteTransaction(transactionId) {
+    if (!this.currentUser) return false;
+
+    // Find transaction to reverse its stock effects
+    const transactions = await this.getTransactions();
+    const trans = transactions.find(t => t.id === transactionId);
+    if (!trans) return false;
+
+    // Reverse Stock Effect
+    if (trans.product_id) {
+      const products = await this.getProducts();
+      const product = products.find(p => p.id === trans.product_id);
+      if (product) {
+        if (trans.type === 'purchase') {
+          product.stock = Math.max(0, product.stock - trans.quantity);
+        } else if (trans.type === 'sale') {
+          product.stock += trans.quantity;
+        }
+        await this.saveProduct(product);
+      }
+    }
+
+    // Reverse Customer Debt if necessary
+    if (trans.type === 'sale' && trans.customer_name) {
+      if (trans.payment_method === 'debt') {
+        // Undoing a sale made in debt: reduce debt
+        await this.adjustCustomerDebt(trans.customer_name, -parseFloat(trans.amount));
+      } else if (!trans.product_id && (trans.payment_method === 'cash' || trans.payment_method === 'card')) {
+        // Undoing a debt payment: increase debt back
+        await this.adjustCustomerDebt(trans.customer_name, parseFloat(trans.amount));
+      }
+    }
+
+    if (this.isCloud()) {
+      try {
+        const { error } = await this.supabase
+          .from('transactions')
+          .delete()
+          .eq('id', transactionId);
+        if (error) throw error;
+        return true;
+      } catch (e) {
+        console.error('Supabase deleteTransaction failed', e);
+        return false;
+      }
+    }
+
+    // Local Storage
+    const transKey = `baby_shark_user_${this.currentUser.id}_transactions`;
+    const filtered = transactions.filter(t => t.id !== transactionId);
+    localStorage.setItem(transKey, JSON.stringify(filtered));
+    return true;
+  }
+
+  // ================= CUSTOMERS & DEBTS =================
+
+  async getCustomers() {
+    if (!this.currentUser) return [];
+
+    if (this.isCloud()) {
+      try {
+        const { data, error } = await this.supabase
+          .from('customers')
+          .select('*')
+          .order('name', { ascending: true });
+        if (error) throw error;
+        return data;
+      } catch (e) {
+        console.error('Supabase getCustomers failed', e);
+      }
+    }
+
+    // Local Storage
+    const key = `baby_shark_user_${this.currentUser.id}_customers`;
+    return JSON.parse(localStorage.getItem(key) || '[]');
+  }
+
+  async adjustCustomerDebt(customerName, amountDiff) {
+    if (!this.currentUser) return null;
+
+    const customers = await this.getCustomers();
+    let customer = customers.find(c => c.name.trim().toLowerCase() === customerName.trim().toLowerCase());
+
+    if (!customer) {
+      customer = {
+        name: customerName,
+        phone: '',
+        debt_amount: 0.00
+      };
+    }
+
+    customer.debt_amount = Math.max(0, parseFloat(customer.debt_amount) + amountDiff);
+
+    if (this.isCloud()) {
+      try {
+        const customerData = {
+          ...customer,
+          user_id: this.currentUser.id
+        };
+        
+        let result;
+        if (customer.id) {
+          result = await this.supabase
+            .from('customers')
+            .update(customerData)
+            .eq('id', customer.id)
+            .select();
+        } else {
+          result = await this.supabase
+            .from('customers')
+            .insert(customerData)
+            .select();
+        }
+        if (result.error) throw result.error;
+        return result.data[0];
+      } catch (e) {
+        console.error('Supabase adjustCustomerDebt failed', e);
+        return null;
+      }
+    }
+
+    // Local Storage
+    const key = `baby_shark_user_${this.currentUser.id}_customers`;
+    if (!customer.id) {
+      customer.id = 'cust_' + Math.random().toString(36).substr(2, 9);
+      customers.push(customer);
+    } else {
+      const idx = customers.findIndex(c => c.id === customer.id);
+      if (idx !== -1) {
+        customers[idx] = customer;
+      }
+    }
+
+    // Filter out customers with 0 debt and no phone to keep list clean (optional, but let's keep them all for reference)
+    localStorage.setItem(key, JSON.stringify(customers));
+    return customer;
+  }
+
+  async updateCustomer(customer) {
+    if (!this.currentUser) return null;
+
+    if (this.isCloud()) {
+      try {
+        const { data, error } = await this.supabase
+          .from('customers')
+          .update(customer)
+          .eq('id', customer.id)
+          .select();
+        if (error) throw error;
+        return data[0];
+      } catch (e) {
+        console.error('Supabase updateCustomer failed', e);
+        return null;
+      }
+    }
+
+    const key = `baby_shark_user_${this.currentUser.id}_customers`;
+    const customers = await this.getCustomers();
+    const idx = customers.findIndex(c => c.id === customer.id);
+    if (idx !== -1) {
+      customers[idx] = { ...customers[idx], ...customer };
+      localStorage.setItem(key, JSON.stringify(customers));
+      return customer;
+    }
+    return null;
+  }
+
+  // Sync Local Storage data to Cloud (Supabase)
+  async syncLocalToCloud() {
+    if (!this.isCloud()) return { success: false, error: 'Cloud database is not connected' };
+
+    try {
+      const localUserId = this.currentUser.id;
+      // Get all local data
+      const localProducts = JSON.parse(localStorage.getItem(`baby_shark_user_${localUserId}_products`) || '[]');
+      const localTransactions = JSON.parse(localStorage.getItem(`baby_shark_user_${localUserId}_transactions`) || '[]');
+      const localCustomers = JSON.parse(localStorage.getItem(`baby_shark_user_${localUserId}_customers`) || '[]');
+
+      // 1. Sync Products (Mapping old local IDs to new ones if necessary, but we can preserve IDs since we use text/UUID loosely, or Supabase accepts any UUID/valid keys)
+      // Clear cloud and upload, or insert. Let's insert them:
+      for (const p of localProducts) {
+        const prodData = { size: p.size, stock: p.stock, purchase_price: p.purchase_price, selling_price: p.selling_price, notes: p.notes, user_id: this.currentUser.id };
+        await this.supabase.from('products').insert(prodData);
+      }
+
+      // Re-fetch products from cloud to map transaction relations correctly based on Size Name
+      const cloudProducts = await this.getProducts();
+
+      // 2. Sync Customers
+      for (const c of localCustomers) {
+        const custData = { name: c.name, phone: c.phone, debt_amount: c.debt_amount, user_id: this.currentUser.id };
+        await this.supabase.from('customers').insert(custData);
+      }
+
+      // 3. Sync Transactions
+      for (const t of localTransactions) {
+        // Find matching local product
+        const localProd = localProducts.find(p => p.id === t.product_id);
+        if (localProd) {
+          // Find equivalent cloud product
+          const cloudProd = cloudProducts.find(p => p.size === localProd.size);
+          if (cloudProd) {
+            const transData = {
+              product_id: cloudProd.id,
+              type: t.type,
+              quantity: t.quantity,
+              amount: t.amount,
+              payment_method: t.payment_method,
+              customer_name: t.customer_name,
+              timestamp: t.timestamp,
+              user_id: this.currentUser.id
+            };
+            await this.supabase.from('transactions').insert(transData);
+          }
+        }
+      }
+
+      return { success: true, message: 'Все локальные данные успешно синхронизированы в облако!' };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  }
+
+  isAdmin() {
+    if (!this.currentUser) return false;
+    if (this.currentUser.provider === 'local') {
+      const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+      const acc = accounts.find(a => a.id === this.currentUser.id);
+      return acc ? !!acc.is_admin : false;
+    }
+    // Supabase admin check (email contains 'admin')
+    return this.currentUser.email.toLowerCase().includes('admin');
+  }
+
+  async isUserActivated() {
+    if (!this.currentUser) return false;
+    if (this.isAdmin()) return true;
+
+    if (this.currentUser.provider === 'local') {
+      const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+      const acc = accounts.find(a => a.id === this.currentUser.id);
+      return acc ? !!acc.seller_code : false;
+    }
+
+    // Supabase
+    if (this.isCloud()) {
+      try {
+        const { data, error } = await this.supabase
+          .from('seller_codes')
+          .select('code')
+          .eq('user_id', this.currentUser.id);
+        
+        if (error) throw error;
+        return data && data.length > 0;
+      } catch (e) {
+        console.error('Supabase isUserActivated failed', e);
+        return false;
+      }
+    }
+    return false;
+  }
+
+  async addCustomer(name, phone, debt = 0) {
+    if (!this.currentUser) return null;
+    const customers = await this.getCustomers();
+    
+    // Check if customer with same name already exists
+    let customer = customers.find(c => c.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (customer) {
+      customer.phone = phone || '';
+      customer.debt_amount = parseFloat(debt) || 0.00;
+      return await this.updateCustomer(customer);
+    }
+
+    customer = {
+      name: name,
+      phone: phone || '',
+      debt_amount: parseFloat(debt) || 0.00
+    };
+
+    if (this.isCloud()) {
+      try {
+        const customerData = {
+          ...customer,
+          user_id: this.currentUser.id
+        };
+        const { data, error } = await this.supabase
+          .from('customers')
+          .insert(customerData)
+          .select();
+        if (error) throw error;
+        return data[0];
+      } catch (e) {
+        console.error('Supabase addCustomer failed', e);
+        return null;
+      }
+    }
+
+    // Local Storage
+    const key = `baby_shark_user_${this.currentUser.id}_customers`;
+    customer.id = 'cust_' + Math.random().toString(36).substr(2, 9);
+    customers.push(customer);
+    localStorage.setItem(key, JSON.stringify(customers));
+    return customer;
+  }
+
+  async generateSellerCode() {
+    if (!this.isAdmin()) return { success: false, error: 'Доступ запрещен' };
+
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let code = '';
+    for (let i = 0; i < 4; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+
+    if (this.isCloud()) {
+      try {
+        const { data, error } = await this.supabase
+          .from('seller_codes')
+          .insert({ code: code })
+          .select();
+        if (error) {
+          if (error.code === '23505') {
+            return this.generateSellerCode();
+          }
+          throw error;
+        }
+        return { success: true, code: data[0] };
+      } catch (e) {
+        console.error('Supabase generateSellerCode failed', e);
+        return { success: false, error: e.message };
+      }
+    }
+
+    // Local Storage
+    const key = 'baby_shark_global_seller_codes';
+    const codes = JSON.parse(localStorage.getItem(key) || '[]');
+    if (codes.some(c => c.code === code)) {
+      return this.generateSellerCode();
+    }
+
+    const newCode = {
+      code: code,
+      user_id: null,
+      created_at: new Date().toISOString(),
+      used_at: null
+    };
+    codes.push(newCode);
+    localStorage.setItem(key, JSON.stringify(codes));
+    return { success: true, code: newCode };
+  }
+
+  async getSellerCodes() {
+    if (!this.isAdmin()) return [];
+
+    if (this.isCloud()) {
+      try {
+        const { data, error } = await this.supabase
+          .from('seller_codes')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        return data;
+      } catch (e) {
+        console.error('Supabase getSellerCodes failed', e);
+        return [];
+      }
+    }
+
+    // Local Storage
+    const key = 'baby_shark_global_seller_codes';
+    return JSON.parse(localStorage.getItem(key) || '[]').reverse();
+  }
+
+  async verifyAndUseCode(code) {
+    if (!this.currentUser) return { success: false, error: 'Пользователь не активирован' };
+    const cleanCode = code.trim().toUpperCase();
+
+    if (this.isCloud()) {
+      try {
+        const { data: verifyData, error: verifyErr } = await this.supabase
+          .from('seller_codes')
+          .select('*')
+          .eq('code', cleanCode);
+        
+        if (verifyErr) throw verifyErr;
+        if (!verifyData || verifyData.length === 0) {
+          return { success: false, error: 'Код не существует' };
+        }
+        
+        const targetCode = verifyData[0];
+        if (targetCode.user_id) {
+          return { success: false, error: 'Этот код уже использован' };
+        }
+
+        const { data: updateData, error: updateErr } = await this.supabase
+          .from('seller_codes')
+          .update({
+            user_id: this.currentUser.id,
+            used_at: new Date().toISOString()
+          })
+          .eq('code', cleanCode)
+          .select();
+        
+        if (updateErr) throw updateErr;
+        return { success: true, message: 'Код успешно активирован!' };
+      } catch (e) {
+        console.error('Supabase verifyAndUseCode failed', e);
+        return { success: false, error: e.message };
+      }
+    }
+
+    // Local Storage
+    const key = 'baby_shark_global_seller_codes';
+    const codes = JSON.parse(localStorage.getItem(key) || '[]');
+    const idx = codes.findIndex(c => c.code === cleanCode);
+
+    if (idx === -1) {
+      return { success: false, error: 'Код не существует' };
+    }
+
+    if (codes[idx].user_id) {
+      return { success: false, error: 'Этот код уже использован' };
+    }
+
+    codes[idx].user_id = this.currentUser.id;
+    codes[idx].used_at = new Date().toISOString();
+    localStorage.setItem(key, JSON.stringify(codes));
+
+    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const accIdx = accounts.findIndex(a => a.id === this.currentUser.id);
+    if (accIdx !== -1) {
+      accounts[accIdx].seller_code = cleanCode;
+      localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
+    }
+
+    return { success: true, message: 'Код успешно активирован!' };
+  }
+
+  async getGlobalStats() {
+    if (!this.isAdmin()) return null;
+
+    if (this.isCloud()) {
+      try {
+        const { data: products, error: prodErr } = await this.supabase.from('products').select('*');
+        const { data: transactions, error: transErr } = await this.supabase.from('transactions').select('*');
+        const { data: customers, error: custErr } = await this.supabase.from('customers').select('*');
+        const { data: codes, error: codeErr } = await this.supabase.from('seller_codes').select('*');
+
+        if (prodErr) throw prodErr;
+        if (transErr) throw transErr;
+        if (custErr) throw custErr;
+        if (codeErr) throw codeErr;
+
+        const totalPurchases = transactions
+          .filter(t => t.type === 'purchase')
+          .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+        const totalSales = transactions
+          .filter(t => t.type === 'sale' && t.product_id)
+          .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+        let netProfit = 0;
+        transactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
+          const prod = products.find(p => p.id === t.product_id);
+          const cost = prod ? parseFloat(prod.purchase_price) : 0;
+          netProfit += parseFloat(t.amount) - (cost * t.quantity);
+        });
+
+        const sellerIds = new Set(codes.filter(c => c.user_id !== null).map(c => c.user_id));
+        const totalSellers = sellerIds.size;
+        const totalProducts = products.length;
+
+        // Group stats by user_id
+        const userStatsMap = {};
+        codes.forEach(c => {
+          if (c.user_id) {
+            userStatsMap[c.user_id] = {
+              email: `Код: ${c.code}`,
+              sales: 0,
+              profit: 0,
+              debt: 0,
+              packsSold: 0,
+              is_admin: false
+            };
+          }
+        });
+
+        customers.forEach(cust => {
+          if (cust.user_id) {
+            if (!userStatsMap[cust.user_id]) {
+              userStatsMap[cust.user_id] = { email: `ID: ${cust.user_id.substring(0, 8)}`, sales: 0, profit: 0, debt: 0, packsSold: 0, is_admin: false };
+            }
+            userStatsMap[cust.user_id].debt += parseFloat(cust.debt_amount) || 0;
+          }
+        });
+
+        transactions.forEach(t => {
+          if (t.user_id) {
+            if (!userStatsMap[t.user_id]) {
+              userStatsMap[t.user_id] = { email: `ID: ${t.user_id.substring(0, 8)}`, sales: 0, profit: 0, debt: 0, packsSold: 0, is_admin: false };
+            }
+            if (t.type === 'sale' && t.product_id) {
+              userStatsMap[t.user_id].sales += parseFloat(t.amount);
+              userStatsMap[t.user_id].packsSold += t.quantity;
+              const prod = products.find(p => p.id === t.product_id);
+              const cost = prod ? parseFloat(prod.purchase_price) : 0;
+              userStatsMap[t.user_id].profit += parseFloat(t.amount) - (cost * t.quantity);
+            }
+          }
+        });
+
+        const sellersList = Object.values(userStatsMap);
+
+        return {
+          totalSales,
+          totalPurchases,
+          netProfit,
+          totalSellers,
+          totalProducts,
+          sellers: sellersList
+        };
+      } catch (e) {
+        console.error('Supabase getGlobalStats failed', e);
+        return { totalSales: 0, totalPurchases: 0, netProfit: 0, totalSellers: 0, totalProducts: 0, sellers: [] };
+      }
+    }
+
+    // Local Storage
+    try {
+      const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+      const sellerAccounts = accounts.filter(a => !a.is_admin);
+
+      let totalSales = 0;
+      let totalPurchases = 0;
+      let netProfit = 0;
+      let totalProductsCount = 0;
+      const sellersList = [];
+
+      accounts.forEach(acc => {
+        const userId = acc.id;
+        const products = JSON.parse(localStorage.getItem(`baby_shark_user_${userId}_products`) || '[]');
+        const transactions = JSON.parse(localStorage.getItem(`baby_shark_user_${userId}_transactions`) || '[]');
+        const customers = JSON.parse(localStorage.getItem(`baby_shark_user_${userId}_customers`) || '[]');
+        
+        totalProductsCount += products.length;
+
+        let accSales = 0;
+        let accProfit = 0;
+        let accPacksSold = 0;
+        const accDebt = customers.reduce((sum, c) => sum + (parseFloat(c.debt_amount) || 0), 0);
+
+        transactions.forEach(t => {
+          if (t.type === 'purchase') {
+            totalPurchases += parseFloat(t.amount);
+          } else if (t.type === 'sale' && t.product_id) {
+            totalSales += parseFloat(t.amount);
+            accSales += parseFloat(t.amount);
+            accPacksSold += t.quantity;
+            const prod = products.find(p => p.id === t.product_id);
+            const cost = prod ? parseFloat(prod.purchase_price) : 0;
+            const itemProfit = parseFloat(t.amount) - (cost * t.quantity);
+            netProfit += itemProfit;
+            accProfit += itemProfit;
+          }
+        });
+
+        sellersList.push({
+          email: acc.email,
+          sales: accSales,
+          profit: accProfit,
+          debt: accDebt,
+          packsSold: accPacksSold,
+          is_admin: acc.is_admin
+        });
+      });
+
+      return {
+        totalSales,
+        totalPurchases,
+        netProfit,
+        totalSellers: sellerAccounts.length,
+        totalProducts: totalProductsCount,
+        sellers: sellersList
+      };
+    } catch (e) {
+      console.error('Local getGlobalStats failed', e);
+      return { totalSales: 0, totalPurchases: 0, netProfit: 0, totalSellers: 0, totalProducts: 0, sellers: [] };
+    }
+  }
+}
+
+// Expose global database instance
+window.db = new DatabaseManager();

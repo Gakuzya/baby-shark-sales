@@ -146,7 +146,10 @@ class DatabaseManager {
       const passwordHash = await hashPassword(password);
       const userId = 'local_' + Math.random().toString(36).substr(2, 9);
       const isFirst = accounts.length === 0;
-      const newUser = { id: userId, email: normalizedEmail, passwordHash, is_admin: isFirst };
+      // Admin is ONLY the hardcoded owner email - not just "first" or any email with 'admin'
+      const OWNER_EMAIL = 'gakuzya@gmail.com';
+      const isOwner = normalizedEmail === OWNER_EMAIL;
+      const newUser = { id: userId, email: normalizedEmail, passwordHash, is_admin: isOwner };
       
       accounts.push(newUser);
       localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
@@ -660,13 +663,18 @@ class DatabaseManager {
 
   isAdmin() {
     if (!this.currentUser) return false;
+    // Only the hardcoded owner email is admin
+    const OWNER_EMAIL = 'gakuzya@gmail.com';
+    if (this.currentUser.email && this.currentUser.email.toLowerCase() === OWNER_EMAIL) {
+      return true;
+    }
     if (this.currentUser.provider === 'local') {
       const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
       const acc = accounts.find(a => a.id === this.currentUser.id);
       return acc ? !!acc.is_admin : false;
     }
-    // Supabase admin check (email contains 'admin')
-    return this.currentUser.email.toLowerCase().includes('admin');
+    // Supabase: only owner email gets admin
+    return false;
   }
 
   async isUserActivated() {

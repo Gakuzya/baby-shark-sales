@@ -164,7 +164,7 @@ class ChatController {
     messageEl.className = `flex flex-col max-w-[85%] rounded-2xl p-3 text-sm ${
       sender === 'user' 
         ? 'self-end bg-sky-600 text-white rounded-br-none' 
-        : 'self-start bg-sky-50 text-slate-800 border border-sky-100 rounded-bl-none'
+        : 'chat-bot-bubble self-start bg-sky-50 text-slate-800 border border-sky-100 rounded-bl-none'
     }`;
     
     messageEl.innerHTML = `

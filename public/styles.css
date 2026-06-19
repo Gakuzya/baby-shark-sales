@@ -114,27 +114,26 @@ h1, h2, h3, h4, h5, h6, .font-brand {
   background: #94a3b8;
 }
 
-/* Active Bottom Tab style */
+/* Active Bottom Tab style — NO translateY to prevent jumping */
 .active-tab {
   color: #0284c7;
-  transform: translateY(-2px);
 }
 .active-tab svg {
   fill: #e0f2fe;
   stroke: #0284c7;
 }
 
-/* Float Animation for Chatbot button */
+/* Float Animation for Chatbot button — subtle scale instead of vertical jump */
 .float-btn {
   animation: hoverFloat 3s ease-in-out infinite;
 }
 
 @keyframes hoverFloat {
   0%, 100% {
-    transform: translateY(0);
+    box-shadow: 0 8px 25px rgba(2, 132, 199, 0.4);
   }
   50% {
-    transform: translateY(-8px);
+    box-shadow: 0 12px 35px rgba(2, 132, 199, 0.6);
   }
 }
 
@@ -147,7 +146,7 @@ h1, h2, h3, h4, h5, h6, .font-brand {
 
 /* ======================================================= */
 /* DARK MODE OVERRIDES */
-/* ======================================================= --> */
+/* ======================================================= */
 .dark body {
   background-color: #0f172a;
   color: #f8fafc;
@@ -222,3 +221,78 @@ h1, h2, h3, h4, h5, h6, .font-brand {
   color: #38bdf8 !important;
 }
 
+/* ======================================================= */
+/* DARK MODE — AI Chat Widget                             */
+/* ======================================================= */
+.dark #chat-widget {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+/* Chat messages area */
+.dark #chat-messages {
+  background-color: #0f172a !important;
+}
+
+/* AI bot message bubble (light bg → dark bg) */
+.dark .chat-bot-bubble {
+  background-color: #1e3a4a !important;
+  border-color: #1e4966 !important;
+  color: #e2e8f0 !important;
+}
+
+/* Text inside AI bot bubbles */
+.dark #chat-messages .text-slate-800 {
+  color: #e2e8f0 !important;
+}
+
+/* Timestamp in bot bubble */
+.dark #chat-messages .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+/* Chat suggestions bar */
+.dark #chat-suggestions {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+.dark #chat-suggestions button {
+  background-color: #1e3a4a !important;
+  border-color: #1e4966 !important;
+  color: #7dd3fc !important;
+}
+
+/* Chat input area */
+.dark #chat-widget .border-t {
+  border-color: #334155 !important;
+}
+
+.dark #chat-widget .bg-white {
+  background-color: #1e293b !important;
+}
+
+.dark #chat-input {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+.dark #chat-input::placeholder {
+  color: #64748b !important;
+}
+
+/* ======================================================= */
+/* MOBILE: Chat button above bottom nav bar               */
+/* ======================================================= */
+
+/* On mobile (< md = 768px), push chat toggle above the 64px bottom nav */
+@media (max-width: 767px) {
+  #chat-toggle {
+    bottom: 5rem !important; /* 64px nav + 16px gap */
+  }
+  #chat-widget {
+    bottom: 5rem !important;
+  }
+}

@@ -805,10 +805,16 @@ class DatabaseManager {
     return customer;
   }
 
+  normalizeCodeForComparison(c) {
+    if (!c) return '';
+    return c.trim().toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1');
+  }
+
   async generateSellerCode() {
     if (!this.isAdmin()) return { success: false, error: 'Доступ запрещен' };
 
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    // Use clean character set (exclude ambiguous O, 0, I, 1)
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXY23456789';
     let code = '';
     for (let i = 0; i < 4; i++) {
       code += chars.charAt(Math.floor(Math.random() * chars.length));
@@ -875,21 +881,21 @@ class DatabaseManager {
 
   async verifyAndUseCode(code) {
     if (!this.currentUser) return { success: false, error: 'Пользователь не активирован' };
-    const cleanCode = code.trim().toUpperCase();
+    const cleanCodeNormalized = this.normalizeCodeForComparison(code);
 
     if (this.isCloud()) {
       try {
         const { data: verifyData, error: verifyErr } = await this.supabase
           .from('seller_codes')
-          .select('*')
-          .eq('code', cleanCode);
+          .select('*');
         
         if (verifyErr) throw verifyErr;
-        if (!verifyData || verifyData.length === 0) {
+        
+        const targetCode = verifyData.find(c => this.normalizeCodeForComparison(c.code) === cleanCodeNormalized);
+        if (!targetCode) {
           return { success: false, error: 'Код не существует' };
         }
         
-        const targetCode = verifyData[0];
         if (targetCode.user_id) {
           return { success: false, error: 'Этот код уже использован' };
         }
@@ -900,7 +906,7 @@ class DatabaseManager {
             user_id: this.currentUser.id,
             used_at: new Date().toISOString()
           })
-          .eq('code', cleanCode)
+          .eq('code', targetCode.code)
           .select();
         
         if (updateErr) throw updateErr;
@@ -914,7 +920,7 @@ class DatabaseManager {
     // Local Storage
     const key = 'baby_shark_global_seller_codes';
     const codes = JSON.parse(localStorage.getItem(key) || '[]');
-    const idx = codes.findIndex(c => c.code === cleanCode);
+    const idx = codes.findIndex(c => this.normalizeCodeForComparison(c.code) === cleanCodeNormalized);
 
     if (idx === -1) {
       return { success: false, error: 'Код не существует' };
@@ -924,6 +930,7 @@ class DatabaseManager {
       return { success: false, error: 'Этот код уже использован' };
     }
 
+    const actualCode = codes[idx].code;
     codes[idx].user_id = this.currentUser.id;
     codes[idx].used_at = new Date().toISOString();
     localStorage.setItem(key, JSON.stringify(codes));
@@ -931,7 +938,7 @@ class DatabaseManager {
     const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
     const accIdx = accounts.findIndex(a => a.id === this.currentUser.id);
     if (accIdx !== -1) {
-      accounts[accIdx].seller_code = cleanCode;
+      accounts[accIdx].seller_code = actualCode;
       localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
     }
 

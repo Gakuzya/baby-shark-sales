@@ -49,12 +49,30 @@ class DatabaseManager {
   }
 
   // Initialize Supabase client if configured
-  initSupabase() {
-    const config = this.getSupabaseConfig();
+  async initSupabase() {
+    let config = this.getSupabaseConfig();
+    
+    // Fallback: fetch configuration from server backend endpoint
+    if (!config || !config.url || !config.key) {
+      try {
+        const response = await fetch('/api/config');
+        if (response.ok) {
+          const apiConfig = await response.json();
+          if (apiConfig.url && apiConfig.key) {
+            config = apiConfig;
+            localStorage.setItem('baby_shark_supabase_config', JSON.stringify(config));
+          }
+        }
+      } catch (e) {
+        console.error('Failed to retrieve Supabase config from server:', e);
+      }
+    }
+
     if (config && config.url && config.key && window.supabase) {
       try {
         this.supabase = window.supabase.createClient(config.url, config.key);
         console.log('Supabase successfully initialized');
+        this.triggerAuthChange();
       } catch (e) {
         console.error('Failed to initialize Supabase client:', e);
         this.supabase = null;
@@ -104,7 +122,7 @@ class DatabaseManager {
   }
 
   isCloud() {
-    return this.supabase !== null && this.currentUser !== null;
+    return this.supabase !== null && this.currentUser !== null && this.currentUser.provider === 'supabase';
   }
 
   // ================= AUTHENTICATION =================

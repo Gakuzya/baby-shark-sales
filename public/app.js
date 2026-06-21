@@ -281,6 +281,7 @@ function initApp() {
   document.getElementById('add-product-btn').onclick = () => openProductModal();
   document.getElementById('add-product-btn-pc').onclick = () => openProductModal();
   document.getElementById('product-form').addEventListener('submit', handleSaveProduct);
+  setupSmartProductModal();
 
   // Pay Debt Modal bindings
   const payDebtForm = document.getElementById('pay-debt-form');
@@ -1152,15 +1153,60 @@ async function handleSaveProduct(e) {
   setTimeout(() => { state.isSubmitting = false; }, 1000);
 
   const id = document.getElementById('prod-id').value;
-  const size = document.getElementById('prod-size').value.trim();
   const purchase_price = parseFloat(document.getElementById('prod-purchase-price').value) || 0;
   const selling_price = parseFloat(document.getElementById('prod-selling-price').value) || 0;
   const stock = parseInt(document.getElementById('prod-stock').value) || 0;
   const notes = document.getElementById('prod-notes').value.trim();
 
-  if (!size) {
-    showNotification('Укажите название или размер подгузника', 'warning');
-    return;
+  let size = '';
+  let category = '';
+  let defaultPurchasePrice = 0;
+  let defaultRetailPrice = 0;
+  let sortOrder = 999;
+
+  if (id) {
+    // Edit Mode
+    size = document.getElementById('prod-size').value.trim();
+    if (!size) {
+      showNotification('Укажите название или размер товара', 'warning');
+      return;
+    }
+    const existing = state.products.find(p => p.id === id);
+    category = existing ? existing.category : classifyProductByName(size);
+    defaultPurchasePrice = existing ? existing.defaultPurchasePrice : purchase_price;
+    defaultRetailPrice = existing ? existing.defaultRetailPrice : selling_price;
+    sortOrder = existing ? (existing.sortOrder || 999) : 999;
+  } else {
+    // Create Mode
+    if (currentProductMode === 'catalog') {
+      const selectedSkuId = document.getElementById('prod-catalog-sku').value;
+      if (!selectedSkuId) {
+        showNotification('Выберите товар из каталога или переключитесь в ручной режим', 'warning');
+        return;
+      }
+      const catalog = window.SEED_CATALOG || [];
+      const item = catalog.find(x => x.id === selectedSkuId);
+      if (!item) {
+        showNotification('Выбранный товар не найден в каталоге', 'error');
+        return;
+      }
+      size = item.size;
+      category = item.category;
+      defaultPurchasePrice = item.defaultPurchasePrice;
+      defaultRetailPrice = item.defaultRetailPrice;
+      sortOrder = item.sortOrder;
+    } else {
+      // Manual Mode
+      size = document.getElementById('prod-size').value.trim();
+      if (!size) {
+        showNotification('Укажите название или размер товара', 'warning');
+        return;
+      }
+      category = document.getElementById('prod-manual-category').value;
+      defaultPurchasePrice = purchase_price;
+      defaultRetailPrice = selling_price;
+      sortOrder = 999;
+    }
   }
 
   const productData = {
@@ -1168,7 +1214,11 @@ async function handleSaveProduct(e) {
     purchase_price,
     selling_price,
     stock,
-    notes
+    notes,
+    category,
+    defaultPurchasePrice,
+    defaultRetailPrice,
+    sortOrder
   };
 
   if (id) {
@@ -1180,7 +1230,7 @@ async function handleSaveProduct(e) {
   showLoader(false);
 
   if (res) {
-    showNotification(id ? 'Товар обновлен!' : 'Товар добавлен на склад!', 'success');
+    showNotification(id ? 'Товар успешно обновлен!' : 'Товар успешно добавлен на склад!', 'success');
     closeModal();
     fetchAndRenderAll();
   } else {
@@ -1254,24 +1304,51 @@ function openProductModal(productId) {
   document.getElementById('product-form').reset();
   document.getElementById('prod-id').value = '';
   
-  // Stock field is only editable on creation to prevent errors. On edit, they should use purchase/sale
+  const modeContainer = document.getElementById('prod-mode-container');
+  const catalogFields = document.getElementById('prod-catalog-fields');
+  const manualFields = document.getElementById('prod-manual-fields');
   const stockField = document.getElementById('prod-stock-container');
+  const sizeInput = document.getElementById('prod-size');
 
   if (productId) {
+    // Edit mode
     const p = state.products.find(prod => prod.id === productId);
     if (p) {
       title.innerText = 'Редактировать Товар';
       document.getElementById('prod-id').value = p.id;
-      document.getElementById('prod-size').value = p.size;
+      
+      // Hide mode selector and catalog fields, show manual fields prefilled
+      modeContainer.classList.add('hidden');
+      catalogFields.classList.add('hidden');
+      manualFields.classList.remove('hidden');
+      
+      sizeInput.value = p.size;
+      sizeInput.setAttribute('required', 'true');
+      
       document.getElementById('prod-purchase-price').value = p.purchase_price;
       document.getElementById('prod-selling-price').value = p.selling_price;
-      document.getElementById('prod-stock').value = p.stock;
       document.getElementById('prod-notes').value = p.notes || '';
+      
       stockField.classList.add('hidden'); // hide stock on edit
     }
   } else {
-    title.innerText = 'Новый Размер подгузников';
+    // Create mode
+    title.innerText = 'Новый Товар';
+    
+    // Show mode selector, default to catalog mode
+    modeContainer.classList.remove('hidden');
+    catalogFields.classList.remove('hidden');
+    manualFields.classList.add('hidden');
+    
+    sizeInput.value = '';
+    sizeInput.removeAttribute('required');
+    
     stockField.classList.remove('hidden'); // show stock on create
+    
+    // Default to catalog tab selection
+    if (document.getElementById('prod-mode-catalog-btn')) {
+      document.getElementById('prod-mode-catalog-btn').click();
+    }
   }
 
   modal.classList.remove('hidden');
@@ -2208,3 +2285,136 @@ window.closeModal             = closeModal;
 // Edit-stock mode helpers
 window.adjustEditStock        = adjustEditStock;
 window.saveEditStock          = saveEditStock;
+
+// Smart Product Modal Logic
+let currentProductMode = 'catalog'; // 'catalog' | 'manual'
+let currentCatalogCategory = 'classic'; // 'classic' | 'premium' | 'chemistry'
+let currentCatalogType = 'diapers'; // 'diapers' | 'pants'
+
+function setupSmartProductModal() {
+  const catalogBtn = document.getElementById('prod-mode-catalog-btn');
+  const manualBtn = document.getElementById('prod-mode-manual-btn');
+  const catSelect = document.getElementById('prod-catalog-category');
+  const typeContainer = document.getElementById('prod-catalog-type-container');
+  const diaperBtn = document.getElementById('prod-catalog-type-diapers');
+  const pantsBtn = document.getElementById('prod-catalog-type-pants');
+  const skuSelect = document.getElementById('prod-catalog-sku');
+  
+  const catalogFields = document.getElementById('prod-catalog-fields');
+  const manualFields = document.getElementById('prod-manual-fields');
+  
+  if (!catalogBtn) return;
+  
+  catalogBtn.onclick = () => {
+    currentProductMode = 'catalog';
+    catalogBtn.classList.add('bg-white', 'dark:bg-slate-800', 'text-sky-700', 'dark:text-sky-400', 'shadow-sm');
+    catalogBtn.classList.remove('text-slate-500', 'dark:text-slate-400');
+    manualBtn.classList.remove('bg-white', 'dark:bg-slate-800', 'text-sky-700', 'dark:text-sky-400', 'shadow-sm');
+    manualBtn.classList.add('text-slate-500', 'dark:text-slate-400');
+    
+    catalogFields.classList.remove('hidden');
+    manualFields.classList.add('hidden');
+    
+    document.getElementById('prod-size').removeAttribute('required');
+    updateCatalogSkuOptions();
+  };
+  
+  manualBtn.onclick = () => {
+    currentProductMode = 'manual';
+    manualBtn.classList.add('bg-white', 'dark:bg-slate-800', 'text-sky-700', 'dark:text-sky-400', 'shadow-sm');
+    manualBtn.classList.remove('text-slate-500', 'dark:text-slate-400');
+    catalogBtn.classList.remove('bg-white', 'dark:bg-slate-800', 'text-sky-700', 'dark:text-sky-400', 'shadow-sm');
+    catalogBtn.classList.add('text-slate-500', 'dark:text-slate-400');
+    
+    manualFields.classList.remove('hidden');
+    catalogFields.classList.add('hidden');
+    
+    document.getElementById('prod-size').setAttribute('required', 'true');
+    document.getElementById('prod-purchase-price').value = '';
+    document.getElementById('prod-selling-price').value = '';
+    document.getElementById('prod-notes').value = '';
+  };
+  
+  catSelect.onchange = (e) => {
+    currentCatalogCategory = e.target.value;
+    if (currentCatalogCategory === 'chemistry') {
+      typeContainer.classList.add('hidden');
+    } else {
+      typeContainer.classList.remove('hidden');
+    }
+    updateCatalogSkuOptions();
+  };
+  
+  diaperBtn.onclick = () => {
+    currentCatalogType = 'diapers';
+    diaperBtn.classList.add('border-sky-600', 'bg-sky-50', 'text-sky-700', 'dark:border-sky-600', 'dark:bg-sky-950/40', 'dark:text-sky-400');
+    diaperBtn.classList.remove('border-slate-200', 'dark:border-slate-700', 'text-slate-500', 'dark:text-slate-400');
+    pantsBtn.classList.remove('border-sky-600', 'bg-sky-50', 'text-sky-700', 'dark:bg-sky-950/40', 'dark:text-sky-400');
+    pantsBtn.classList.add('border-slate-200', 'dark:border-slate-700', 'text-slate-500', 'dark:text-slate-400');
+    updateCatalogSkuOptions();
+  };
+  
+  pantsBtn.onclick = () => {
+    currentCatalogType = 'pants';
+    pantsBtn.classList.add('border-sky-600', 'bg-sky-50', 'text-sky-700', 'dark:bg-sky-950/40', 'dark:text-sky-400');
+    pantsBtn.classList.remove('border-slate-200', 'dark:border-slate-700', 'text-slate-500', 'dark:text-slate-400');
+    diaperBtn.classList.remove('border-sky-600', 'bg-sky-50', 'text-sky-700', 'dark:bg-sky-950/40', 'dark:text-sky-400');
+    diaperBtn.classList.add('border-slate-200', 'dark:border-slate-700', 'text-slate-500', 'dark:text-slate-400');
+    updateCatalogSkuOptions();
+  };
+  
+  skuSelect.onchange = (e) => {
+    const selectedSkuId = e.target.value;
+    const catalog = window.SEED_CATALOG || [];
+    const item = catalog.find(x => x.id === selectedSkuId);
+    if (item) {
+      document.getElementById('prod-purchase-price').value = item.defaultPurchasePrice;
+      document.getElementById('prod-selling-price').value = item.defaultRetailPrice;
+      document.getElementById('prod-notes').value = item.notes || '';
+    }
+  };
+}
+
+function updateCatalogSkuOptions() {
+  const skuSelect = document.getElementById('prod-catalog-sku');
+  if (!skuSelect) return;
+  skuSelect.innerHTML = '';
+  
+  let targetCat = '';
+  if (currentCatalogCategory === 'chemistry') {
+    targetCat = 'chemistry';
+  } else {
+    targetCat = `${currentCatalogCategory}-${currentCatalogType}`;
+  }
+  
+  const catalog = window.SEED_CATALOG || [];
+  const candidates = catalog.filter(x => x.category === targetCat);
+  
+  const existingNames = state.products.map(p => p.size.toLowerCase());
+  const existingIds = state.products.map(p => p.id);
+  
+  const missing = candidates.filter(item => {
+    return !existingIds.includes(item.id) && !existingNames.includes(item.size.toLowerCase());
+  });
+  
+  if (missing.length === 0) {
+    skuSelect.innerHTML = '<option value="">(Все товары этой категории добавлены)</option>';
+    document.getElementById('prod-purchase-price').value = '';
+    document.getElementById('prod-selling-price').value = '';
+    document.getElementById('prod-notes').value = '';
+    return;
+  }
+  
+  missing.forEach(item => {
+    const opt = document.createElement('option');
+    opt.value = item.id;
+    const displayName = item.size.includes(' | ') ? item.size.split(' | ')[1] : item.size;
+    opt.innerText = displayName;
+    skuSelect.appendChild(opt);
+  });
+  
+  skuSelect.value = missing[0].id;
+  document.getElementById('prod-purchase-price').value = missing[0].defaultPurchasePrice;
+  document.getElementById('prod-selling-price').value = missing[0].defaultRetailPrice;
+  document.getElementById('prod-notes').value = missing[0].notes || '';
+}

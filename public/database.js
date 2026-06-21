@@ -386,45 +386,19 @@ class DatabaseManager {
   // Load Baby Shark product catalog for new users
   // FIX: Financial counters start at 0 (no demo transactions)
   initializeDefaultData(db, userId) {
-    // ===== BABY SHARK CATALOG =====
-    // category: 'classic-diapers' | 'classic-pants' | 'premium-diapers' | 'premium-pants' | 'chemistry'
-    const defaultProducts = [
-      // --- Классика: Подгузники (закуп 6500, прод. 8500) ---
-      { id: 'bs_cd_nb',  size: 'Классика | Подгузники NB',   stock: 0, purchase_price: 6500, selling_price: 8500, notes: '70 шт. в пачке', category: 'classic-diapers' },
-      { id: 'bs_cd_s',   size: 'Классика | Подгузники S',    stock: 0, purchase_price: 6500, selling_price: 8500, notes: '74 шт. в пачке', category: 'classic-diapers' },
-      { id: 'bs_cd_m',   size: 'Классика | Подгузники M',    stock: 0, purchase_price: 6500, selling_price: 8500, notes: '62 шт. в пачке', category: 'classic-diapers' },
-      { id: 'bs_cd_l',   size: 'Классика | Подгузники L',    stock: 0, purchase_price: 6500, selling_price: 8500, notes: '54 шт. в пачке', category: 'classic-diapers' },
-      { id: 'bs_cd_xl',  size: 'Классика | Подгузники XL',   stock: 0, purchase_price: 6500, selling_price: 8500, notes: '46 шт. в пачке', category: 'classic-diapers' },
-      { id: 'bs_cd_xxl', size: 'Классика | Подгузники XXL',  stock: 0, purchase_price: 6500, selling_price: 8500, notes: '44 шт. в пачке', category: 'classic-diapers' },
-      // --- Классика: Трусики (закуп 6500, прод. 8500) ---
-      { id: 'bs_cp_m',    size: 'Классика | Трусики M',      stock: 0, purchase_price: 6500, selling_price: 8500, notes: '54 шт. в пачке', category: 'classic-pants' },
-      { id: 'bs_cp_l',    size: 'Классика | Трусики L',      stock: 0, purchase_price: 6500, selling_price: 8500, notes: '50 шт. в пачке', category: 'classic-pants' },
-      { id: 'bs_cp_xl',   size: 'Классика | Трусики XL',     stock: 0, purchase_price: 6500, selling_price: 8500, notes: '46 шт. в пачке', category: 'classic-pants' },
-      { id: 'bs_cp_xxl',  size: 'Классика | Трусики XXL',    stock: 0, purchase_price: 6500, selling_price: 8500, notes: '44 шт. в пачке', category: 'classic-pants' },
-      { id: 'bs_cp_xxxl', size: 'Классика | Трусики XXXL',   stock: 0, purchase_price: 6500, selling_price: 8500, notes: '42 шт. в пачке', category: 'classic-pants' },
-      // --- Премиум: Подгузники (закуп 8900, прод. 11000) ---
-      { id: 'bs_pd_nb',  size: 'Премиум | Подгузники NB',    stock: 0, purchase_price: 8900, selling_price: 11000, notes: '70 шт. в пачке', category: 'premium-diapers' },
-      { id: 'bs_pd_s',   size: 'Премиум | Подгузники S',     stock: 0, purchase_price: 8900, selling_price: 11000, notes: '74 шт. в пачке', category: 'premium-diapers' },
-      { id: 'bs_pd_m',   size: 'Премиум | Подгузники M',     stock: 0, purchase_price: 8900, selling_price: 11000, notes: '62 шт. в пачке', category: 'premium-diapers' },
-      { id: 'bs_pd_l',   size: 'Премиум | Подгузники L',     stock: 0, purchase_price: 8900, selling_price: 11000, notes: '54 шт. в пачке', category: 'premium-diapers' },
-      { id: 'bs_pd_xl',  size: 'Премиум | Подгузники XL',    stock: 0, purchase_price: 8900, selling_price: 11000, notes: '46 шт. в пачке', category: 'premium-diapers' },
-      { id: 'bs_pd_2xl', size: 'Премиум | Подгузники 2XL',   stock: 0, purchase_price: 8900, selling_price: 11000, notes: '44 шт. в пачке', category: 'premium-diapers' },
-      // --- Премиум: Трусики (закуп 8900, прод. 11000) ---
-      { id: 'bs_pp_m',   size: 'Премиум | Трусики M',        stock: 0, purchase_price: 8900, selling_price: 11000, notes: '54 шт. в пачке', category: 'premium-pants' },
-      { id: 'bs_pp_l',   size: 'Премиум | Трусики L',        stock: 0, purchase_price: 8900, selling_price: 11000, notes: '50 шт. в пачке', category: 'premium-pants' },
-      { id: 'bs_pp_xl',  size: 'Премиум | Трусики XL',       stock: 0, purchase_price: 8900, selling_price: 11000, notes: '46 шт. в пачке', category: 'premium-pants' },
-      { id: 'bs_pp_2xl', size: 'Премиум | Трусики 2XL',      stock: 0, purchase_price: 8900, selling_price: 11000, notes: '44 шт. в пачке', category: 'premium-pants' },
-      { id: 'bs_pp_3xl', size: 'Премиум | Трусики 3XL',      stock: 0, purchase_price: 8900, selling_price: 11000, notes: '42 шт. в пачке', category: 'premium-pants' },
-      // --- Бытовая Химия ---
-      { id: 'bs_ch_1',  size: 'Пенка для мытья',             stock: 0, purchase_price: 2000, selling_price: 3000, notes: 'Фрукты, посуда, бутылочки', category: 'chemistry' },
-      { id: 'bs_ch_2',  size: 'Шампунь-гель 2в1',            stock: 0, purchase_price: 2300, selling_price: 3300, notes: 'Детский 2в1', category: 'chemistry' },
-      { id: 'bs_ch_3',  size: 'Гель для стирки',             stock: 0, purchase_price: 4000, selling_price: 5500, notes: 'Для детского белья', category: 'chemistry' },
-      { id: 'bs_ch_4',  size: 'Капсулы для стирки',          stock: 0, purchase_price: 2800, selling_price: 4000, notes: 'Для детской одежды', category: 'chemistry' },
-      { id: 'bs_ch_5',  size: 'Зубная паста',                stock: 0, purchase_price: 1500, selling_price: 2100, notes: 'Детская', category: 'chemistry' },
-      { id: 'bs_ch_6',  size: 'Средство для посуды',         stock: 0, purchase_price: 1700, selling_price: 2400, notes: '', category: 'chemistry' },
-      { id: 'bs_ch_7',  size: 'Шампунь',                     stock: 0, purchase_price: 2500, selling_price: 3500, notes: 'Для волос', category: 'chemistry' },
-      { id: 'bs_ch_8',  size: 'Гель для душа',               stock: 0, purchase_price: 2500, selling_price: 3500, notes: '', category: 'chemistry' }
-    ];
+    const catalog = window.SEED_CATALOG || (typeof SEED_CATALOG !== 'undefined' ? SEED_CATALOG : []);
+    const defaultProducts = catalog.map(item => ({
+      id: item.id,
+      size: item.size,
+      stock: 0,
+      purchase_price: item.defaultPurchasePrice,
+      selling_price: item.defaultRetailPrice,
+      notes: item.notes || '',
+      category: item.category,
+      defaultPurchasePrice: item.defaultPurchasePrice,
+      defaultRetailPrice: item.defaultRetailPrice,
+      sortOrder: item.sortOrder
+    }));
     if (!db.products) db.products = {};
     db.products[userId] = defaultProducts;
 
@@ -479,9 +453,14 @@ class DatabaseManager {
         const { data, error } = await this.supabase
           .from('products')
           .select('*')
-          .order('size', { ascending: true });
+          .order('sortOrder', { ascending: true });
         if (error) throw error;
-        return data;
+        return data.map(p => ({
+          ...p,
+          sortOrder: p.sortOrder !== undefined && p.sortOrder !== null ? p.sortOrder : 999,
+          defaultPurchasePrice: p.defaultPurchasePrice || p.purchase_price,
+          defaultRetailPrice: p.defaultRetailPrice || p.selling_price
+        }));
       } catch (e) {
         console.error('Supabase getProducts failed, falling back to local cache', e);
       }
@@ -490,7 +469,25 @@ class DatabaseManager {
     // Local Storage
     const db = await this.getLocalDb();
     const products = db.products[this.currentUser.id] || [];
-    return products.sort((a, b) => a.size.localeCompare(b.size));
+    
+    // Migration for older records
+    products.forEach(p => {
+      if (p.sortOrder === undefined || p.sortOrder === null) {
+        p.sortOrder = 999;
+      }
+      if (p.defaultPurchasePrice === undefined || p.defaultPurchasePrice === null) {
+        p.defaultPurchasePrice = p.purchase_price;
+      }
+      if (p.defaultRetailPrice === undefined || p.defaultRetailPrice === null) {
+        p.defaultRetailPrice = p.selling_price;
+      }
+    });
+
+    return products.sort((a, b) => {
+      const diff = (a.sortOrder || 999) - (b.sortOrder || 999);
+      if (diff !== 0) return diff;
+      return a.size.localeCompare(b.size);
+    });
   }
 
   async saveProduct(product) {

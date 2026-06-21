@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS public.products (
     purchase_price NUMERIC(12, 2) DEFAULT 0.00 CHECK (purchase_price >= 0),
     selling_price NUMERIC(12, 2) DEFAULT 0.00 CHECK (selling_price >= 0),
     notes TEXT,
+    "sortOrder" INTEGER DEFAULT 999,
+    "defaultPurchasePrice" NUMERIC(12, 2) DEFAULT 0.00 CHECK ("defaultPurchasePrice" >= 0),
+    "defaultRetailPrice" NUMERIC(12, 2) DEFAULT 0.00 CHECK ("defaultRetailPrice" >= 0),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 

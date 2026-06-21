@@ -414,12 +414,18 @@ async function handleSignup(e) {
 function showAuthScreen() {
   document.getElementById('auth-screen').classList.remove('hidden');
   document.getElementById('app-screen').classList.add('hidden');
+  document.getElementById('activation-screen').classList.add('hidden');
+  document.getElementById('activation-screen').classList.remove('flex');
+  document.getElementById('expired-subscription-screen').classList.add('hidden');
   document.getElementById('chat-toggle').classList.add('hidden');
 }
 
 function showAppScreen() {
   document.getElementById('auth-screen').classList.add('hidden');
   document.getElementById('app-screen').classList.remove('hidden');
+  document.getElementById('activation-screen').classList.add('hidden');
+  document.getElementById('activation-screen').classList.remove('flex');
+  document.getElementById('expired-subscription-screen').classList.add('hidden');
   document.getElementById('chat-toggle').classList.remove('hidden');
   document.getElementById('user-email-display').innerText = state.currentUser.email;
   document.getElementById('user-email-display-pc').innerText = state.currentUser.email;
@@ -1314,8 +1320,7 @@ async function handleActivationSubmit(e) {
   showLoader(false);
   if (res.success) {
     showNotification(res.message, 'success');
-    showAppScreen();
-    fetchAndRenderAll();
+    window.db.triggerAuthChange();
   } else {
     showNotification(res.error || 'Ошибка активации', 'error');
   }

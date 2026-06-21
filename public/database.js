@@ -155,7 +155,16 @@ class DatabaseManager {
       // Admin is ONLY the hardcoded owner email - not just "first" or any email with 'admin'
       const OWNER_EMAIL = 'gakuzya@gmail.com';
       const isOwner = normalizedEmail === OWNER_EMAIL;
-      const newUser = { id: userId, email: normalizedEmail, passwordHash, is_admin: isOwner };
+      const subscriptionEnd = isOwner ? null : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(); // 30 days trial
+      const newUser = { 
+        id: userId, 
+        email: normalizedEmail, 
+        passwordHash, 
+        is_admin: isOwner, 
+        seller_code: null,
+        subscription_end: subscriptionEnd,
+        last_seen: new Date().toISOString()
+      };
       
       accounts.push(newUser);
       localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
@@ -747,12 +756,22 @@ class DatabaseManager {
     if (this.isCloud()) {
       try {
         const { data, error } = await this.supabase
-          .from('seller_codes')
-          .select('code')
-          .eq('user_id', this.currentUser.id);
+          .from('profiles')
+          .select('invite_code')
+          .eq('id', this.currentUser.id)
+          .single();
         
-        if (error) throw error;
-        return data && data.length > 0;
+        if (error) {
+          if (error.code === 'PGRST116') { // Record not found fallback
+            const { data: codeData } = await this.supabase
+              .from('seller_codes')
+              .select('code')
+              .eq('user_id', this.currentUser.id);
+            return codeData && codeData.length > 0;
+          }
+          throw error;
+        }
+        return data && !!data.invite_code;
       } catch (e) {
         console.error('Supabase isUserActivated failed', e);
         return false;
@@ -910,6 +929,15 @@ class DatabaseManager {
           .select();
         
         if (updateErr) throw updateErr;
+
+        // Also update profiles
+        const { error: profileErr } = await this.supabase
+          .from('profiles')
+          .update({ invite_code: targetCode.code })
+          .eq('id', this.currentUser.id);
+        
+        if (profileErr) throw profileErr;
+
         return { success: true, message: 'Код успешно активирован!' };
       } catch (e) {
         console.error('Supabase verifyAndUseCode failed', e);
@@ -1095,6 +1123,314 @@ class DatabaseManager {
       console.error('Local getGlobalStats failed', e);
       return { totalSales: 0, totalPurchases: 0, netProfit: 0, totalSellers: 0, totalProducts: 0, sellers: [] };
     }
+  }
+
+  // ================= SUBSCRIPTION & ACCOUNT CONTROLS =================
+
+  async checkSubscriptionStatus() {
+    if (!this.currentUser) return { success: false, expired: false };
+    if (this.isAdmin()) return { success: true, expired: false, subscriptionEnd: null };
+
+    if (this.isCloud()) {
+      try {
+        const { data, error } = await this.supabase
+          .from('profiles')
+          .select('subscription_end')
+          .eq('id', this.currentUser.id)
+          .single();
+        if (error) throw error;
+
+        const subEnd = data.subscription_end;
+        if (!subEnd) return { success: true, expired: false, subscriptionEnd: null }; // Unlimited
+
+        const expired = new Date(subEnd) < new Date();
+        return { success: true, expired, subscriptionEnd: subEnd };
+      } catch (e) {
+        console.error('Failed to check cloud subscription status', e);
+        return { success: false, expired: false };
+      }
+    }
+
+    // Local
+    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const acc = accounts.find(a => a.id === this.currentUser.id);
+    if (!acc) return { success: false, expired: false };
+
+    const subEnd = acc.subscription_end;
+    if (!subEnd) return { success: true, expired: false, subscriptionEnd: null };
+
+    const expired = new Date(subEnd) < new Date();
+    return { success: true, expired, subscriptionEnd: subEnd };
+  }
+
+  async updateUserActiveStatus() {
+    if (!this.currentUser) return;
+    const nowStr = new Date().toISOString();
+
+    if (this.isCloud()) {
+      try {
+        await this.supabase
+          .from('profiles')
+          .update({ last_seen: nowStr })
+          .eq('id', this.currentUser.id);
+      } catch (e) {
+        console.error('Failed to update cloud heartbeat', e);
+      }
+      return;
+    }
+
+    // Local
+    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const idx = accounts.findIndex(a => a.id === this.currentUser.id);
+    if (idx !== -1) {
+      accounts[idx].last_seen = nowStr;
+      localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
+    }
+  }
+
+  async sendPasswordResetEmail(email) {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (this.supabase) {
+      try {
+        const { error } = await this.supabase.auth.resetPasswordForEmail(normalizedEmail, {
+          redirectTo: window.location.origin
+        });
+        if (error) throw error;
+        return { success: true, message: 'Ссылка для сброса пароля отправлена на ваш Email!' };
+      } catch (e) {
+        return { success: false, error: e.message };
+      }
+    }
+
+    // Local Storage Mock
+    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const accIdx = accounts.findIndex(a => a.email === normalizedEmail);
+    if (accIdx === -1) {
+      return { success: false, error: 'Пользователь с таким email не найден' };
+    }
+
+    // Reset password to '123456' for local mock demo
+    const newHash = await hashPassword('123456');
+    accounts[accIdx].passwordHash = newHash;
+    localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
+    return { success: true, message: 'Режим офлайн: пароль сброшен в "123456". Введите его для входа.' };
+  }
+
+  async updateAccountDetails(newEmail, newPassword, currentPassword) {
+    if (!this.currentUser) return { success: false, error: 'Вы не авторизованы' };
+    const emailToChange = newEmail ? newEmail.trim().toLowerCase() : null;
+
+    if (this.isCloud()) {
+      try {
+        // 1. Re-authenticate to verify current password
+        const { error: authErr } = await this.supabase.auth.signInWithPassword({
+          email: this.currentUser.email,
+          password: currentPassword
+        });
+        if (authErr) {
+          return { success: false, error: 'Неверный текущий пароль для подтверждения изменений' };
+        }
+
+        // 2. Perform updates
+        if (emailToChange && emailToChange !== this.currentUser.email) {
+          const { error: emailErr } = await this.supabase.auth.updateUser({ email: emailToChange });
+          if (emailErr) throw emailErr;
+          
+          // Update profile email as well
+          await this.supabase.from('profiles').update({ email: emailToChange }).eq('id', this.currentUser.id);
+          this.currentUser.email = emailToChange;
+          localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
+        }
+
+        if (newPassword) {
+          const { error: passErr } = await this.supabase.auth.updateUser({ password: newPassword });
+          if (passErr) throw passErr;
+        }
+
+        return { success: true, message: 'Данные аккаунта успешно обновлены!' };
+      } catch (e) {
+        return { success: false, error: e.message };
+      }
+    }
+
+    // Local
+    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const idx = accounts.findIndex(a => a.id === this.currentUser.id);
+    if (idx === -1) return { success: false, error: 'Пользователь не найден' };
+
+    const currentHash = await hashPassword(currentPassword);
+    if (accounts[idx].passwordHash !== currentHash) {
+      return { success: false, error: 'Неверный текущий пароль для подтверждения изменений' };
+    }
+
+    if (emailToChange && emailToChange !== this.currentUser.email) {
+      const emailExists = accounts.some((a, i) => i !== idx && a.email === emailToChange);
+      if (emailExists) {
+        return { success: false, error: 'Этот email уже занят другим аккаунтом' };
+      }
+      accounts[idx].email = emailToChange;
+      this.currentUser.email = emailToChange;
+      localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
+    }
+
+    if (newPassword) {
+      accounts[idx].passwordHash = await hashPassword(newPassword);
+    }
+
+    localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
+    this.triggerAuthChange();
+    return { success: true, message: 'Данные аккаунта успешно обновлены!' };
+  }
+
+  // ================= ADMIN FUNCTIONS =================
+
+  async getUsersList() {
+    if (!this.isAdmin()) return [];
+
+    if (this.isCloud()) {
+      try {
+        const { data, error } = await this.supabase
+          .from('profiles')
+          .select('*');
+        if (error) throw error;
+
+        return data.map(p => ({
+          id: p.id,
+          email: p.email,
+          invite_code: p.invite_code || '—',
+          subscription_end: p.subscription_end,
+          last_seen: p.last_seen,
+          online: p.last_seen ? (Date.now() - new Date(p.last_seen).getTime() < 120000) : false
+        }));
+      } catch (e) {
+        console.error('Supabase getUsersList failed', e);
+        return [];
+      }
+    }
+
+    // Local
+    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    return accounts.map(a => ({
+      id: a.id,
+      email: a.email,
+      invite_code: a.seller_code || '—',
+      subscription_end: a.subscription_end,
+      last_seen: a.last_seen,
+      online: a.last_seen ? (Date.now() - new Date(a.last_seen).getTime() < 120000) : false
+    }));
+  }
+
+  async extendUserSubscription(userId, monthsCount) {
+    if (!this.isAdmin()) return { success: false, error: 'Доступ запрещен' };
+
+    let newDateStr = null;
+    if (monthsCount !== 'unlimited') {
+      const months = parseInt(monthsCount);
+      let baseDate = new Date();
+      
+      // Calculate from current expiration if in future, else from now
+      if (this.isCloud()) {
+        try {
+          const { data } = await this.supabase
+            .from('profiles')
+            .select('subscription_end')
+            .eq('id', userId)
+            .single();
+          if (data && data.subscription_end && new Date(data.subscription_end) > new Date()) {
+            baseDate = new Date(data.subscription_end);
+          }
+        } catch (e) {}
+      } else {
+        const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+        const acc = accounts.find(a => a.id === userId);
+        if (acc && acc.subscription_end && new Date(acc.subscription_end) > new Date()) {
+          baseDate = new Date(acc.subscription_end);
+        }
+      }
+      
+      baseDate.setMonth(baseDate.getMonth() + months);
+      newDateStr = baseDate.toISOString();
+    } // If unlimited, it stays null
+
+    if (this.isCloud()) {
+      try {
+        const { error } = await this.supabase
+          .from('profiles')
+          .update({ subscription_end: newDateStr })
+          .eq('id', userId);
+        if (error) throw error;
+        return { success: true, message: 'Подписка пользователя успешно продлена!' };
+      } catch (e) {
+        console.error('Supabase extendUserSubscription failed', e);
+        return { success: false, error: e.message };
+      }
+    }
+
+    // Local
+    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const idx = accounts.findIndex(a => a.id === userId);
+    if (idx !== -1) {
+      accounts[idx].subscription_end = newDateStr;
+      localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
+      return { success: true, message: 'Подписка пользователя успешно продлена!' };
+    }
+    return { success: false, error: 'Пользователь не найден' };
+  }
+
+  async deleteUnusedCode(code) {
+    if (!this.isAdmin()) return { success: false, error: 'Доступ запрещен' };
+
+    if (this.isCloud()) {
+      try {
+        const { error } = await this.supabase
+          .from('seller_codes')
+          .delete()
+          .eq('code', code)
+          .is('user_id', null);
+        if (error) throw error;
+        return { success: true };
+      } catch (e) {
+        console.error('Supabase deleteUnusedCode failed', e);
+        return { success: false, error: e.message };
+      }
+    }
+
+    // Local
+    const key = 'baby_shark_global_seller_codes';
+    let codes = JSON.parse(localStorage.getItem(key) || '[]');
+    const codeObj = codes.find(c => c.code === code);
+    if (codeObj && codeObj.user_id) {
+      return { success: false, error: 'Код уже использован и не может быть удален' };
+    }
+    codes = codes.filter(c => c.code !== code);
+    localStorage.setItem(key, JSON.stringify(codes));
+    return { success: true };
+  }
+
+  async massDeleteUnusedCodes() {
+    if (!this.isAdmin()) return { success: false, error: 'Доступ запрещен' };
+
+    if (this.isCloud()) {
+      try {
+        const { error } = await this.supabase
+          .from('seller_codes')
+          .delete()
+          .is('user_id', null);
+        if (error) throw error;
+        return { success: true };
+      } catch (e) {
+        console.error('Supabase massDeleteUnusedCodes failed', e);
+        return { success: false, error: e.message };
+      }
+    }
+
+    // Local
+    const key = 'baby_shark_global_seller_codes';
+    let codes = JSON.parse(localStorage.getItem(key) || '[]');
+    codes = codes.filter(c => c.user_id !== null); // Keep only used ones
+    localStorage.setItem(key, JSON.stringify(codes));
+    return { success: true };
   }
 }
 

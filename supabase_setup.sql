@@ -100,3 +100,49 @@ CREATE INDEX IF NOT EXISTS products_user_id_idx ON public.products(user_id);
 CREATE INDEX IF NOT EXISTS transactions_user_id_idx ON public.transactions(user_id);
 CREATE INDEX IF NOT EXISTS customers_user_id_idx ON public.customers(user_id);
 CREATE INDEX IF NOT EXISTS seller_codes_user_id_idx ON public.seller_codes(user_id);
+
+
+-- 5. USER PROFILES TABLE (for SaaS subscriptions & online state)
+CREATE TABLE IF NOT EXISTS public.profiles (
+    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    email TEXT,
+    invite_code TEXT,
+    subscription_end TIMESTAMP WITH TIME ZONE DEFAULT (timezone('utc'::text, now()) + interval '1 month'),
+    last_seen TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now())
+);
+
+-- Enable RLS for profiles
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow users to read their own profile"
+ON public.profiles FOR SELECT TO authenticated
+USING (auth.uid() = id OR auth.jwt() ->> 'email' LIKE '%admin%');
+
+CREATE POLICY "Allow users to update their own profile"
+ON public.profiles FOR UPDATE TO authenticated
+USING (auth.uid() = id)
+WITH CHECK (auth.uid() = id);
+
+CREATE POLICY "Allow admin full control on profiles"
+ON public.profiles FOR ALL TO authenticated
+USING (auth.jwt() ->> 'email' LIKE '%admin%')
+WITH CHECK (auth.jwt() ->> 'email' LIKE '%admin%');
+
+-- Create trigger function for automatic profile provisioning on auth signup
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.profiles (id, email, subscription_end)
+  VALUES (new.id, new.email, now() + interval '1 month');
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Create trigger on auth.users
+CREATE OR REPLACE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- Index for profile IDs
+CREATE INDEX IF NOT EXISTS profiles_id_idx ON public.profiles(id);
+

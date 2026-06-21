@@ -109,21 +109,56 @@ function adjustNavigationForRole() {
   }
 }
 
+let activeHeartbeatInterval = null;
+
+function showSubscriptionExpiredScreen() {
+  document.getElementById('auth-screen').classList.add('hidden');
+  document.getElementById('app-screen').classList.add('hidden');
+  document.getElementById('activation-screen').classList.add('hidden');
+  document.getElementById('expired-subscription-screen').classList.remove('hidden');
+  document.getElementById('expired-subscription-screen').classList.add('flex');
+  document.getElementById('chat-toggle').classList.add('hidden');
+}
+
 function initApp() {
   // Listen to Database Auth changes
   window.db.onAuthStateChange(async (user) => {
     state.currentUser = user;
+    if (activeHeartbeatInterval) {
+      clearInterval(activeHeartbeatInterval);
+      activeHeartbeatInterval = null;
+    }
+
     if (user) {
       const activated = await window.db.isUserActivated();
       if (activated) {
+        // Check subscription expiry
+        const subStatus = await window.db.checkSubscriptionStatus();
+        if (subStatus.success && subStatus.expired) {
+          showSubscriptionExpiredScreen();
+          return;
+        }
+
+        // Hide expired screen if it was active
+        document.getElementById('expired-subscription-screen').classList.add('hidden');
+
         showAppScreen();
         loadSellerSettings();
         fetchAndRenderAll();
         adjustNavigationForRole();
+
+        // Heartbeat active user status check (every 30 seconds, non-admin only)
+        if (!window.db.isAdmin()) {
+          window.db.updateUserActiveStatus();
+          activeHeartbeatInterval = setInterval(() => {
+            window.db.updateUserActiveStatus();
+          }, 30000);
+        }
       } else {
         showActivationScreen();
       }
     } else {
+      document.getElementById('expired-subscription-screen').classList.add('hidden');
       showAuthScreen();
     }
   });
@@ -158,6 +193,46 @@ function initApp() {
     document.getElementById('login-section').classList.remove('hidden');
   };
 
+  // Forgot password
+  const forgotLink = document.getElementById('forgot-password-link');
+  if (forgotLink) {
+    forgotLink.onclick = () => {
+      const modal = document.getElementById('forgot-password-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+  }
+
+  const forgotForm = document.getElementById('forgot-password-form');
+  if (forgotForm) {
+    forgotForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (state.isSubmitting) return;
+      state.isSubmitting = true;
+      setTimeout(() => { state.isSubmitting = false; }, 1000);
+
+      const email = document.getElementById('forgot-email').value;
+      showLoader(true);
+      const res = await window.db.sendPasswordResetEmail(email);
+      showLoader(false);
+      if (res.success) {
+        showNotification(res.message, 'success');
+        closeModal();
+      } else {
+        showNotification(res.error || 'Ошибка сброса пароля', 'error');
+      }
+    });
+  }
+
+  // Expired logout
+  const expiredLogoutBtn = document.getElementById('expired-logout-btn');
+  if (expiredLogoutBtn) {
+    expiredLogoutBtn.onclick = () => {
+      document.getElementById('expired-subscription-screen').classList.add('hidden');
+      window.db.signOut();
+    };
+  }
+
   // Transaction Modals Inputs & Helper Buttons
   setupFormHelpers();
 
@@ -182,6 +257,23 @@ function initApp() {
 
   // Admin buttons
   document.getElementById('admin-generate-code-btn').onclick = handleGenerateSellerCode;
+
+  const adminMassDeleteBtn = document.getElementById('admin-mass-delete-codes-btn');
+  if (adminMassDeleteBtn) {
+    adminMassDeleteBtn.onclick = async () => {
+      const confirmMass = await showConfirm('Удалить неиспользованные коды', 'Вы уверены, что хотите удалить все сгенерированные, но не использованные коды?');
+      if (!confirmMass) return;
+      showLoader(true);
+      const res = await window.db.massDeleteUnusedCodes();
+      showLoader(false);
+      if (res.success) {
+        showNotification('Коды успешно очищены', 'success');
+        renderAdminPanel();
+      } else {
+        showNotification(res.error || 'Ошибка удаления кодов', 'error');
+      }
+    };
+  }
 
   // New Product Modal
   document.getElementById('add-product-btn').onclick = () => openProductModal();
@@ -482,7 +574,16 @@ function renderStock() {
       isLowStock ? 'low-stock-alert' : 'border-slate-100'
     } animate-slide-up`;
 
-    card.innerHTML = `
+      const isOutOfStock = p.stock <= 0;
+      const saleBtn = isOutOfStock
+        ? `<button disabled class="py-3 px-4 bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed font-bold rounded-2xl text-sm flex items-center justify-center space-x-1.5">
+            <span>💸 Нет на складе</span>
+           </button>`
+        : `<button onclick="openTransactionModal('${p.id}', 'sale')" class="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-sm transition-all shadow-sm flex items-center justify-center space-x-1.5 active:scale-95">
+            <span>💸 $ Продать</span>
+           </button>`;
+
+      card.innerHTML = `
       <div>
         <div class="flex justify-between items-start mb-3">
           <h3 class="font-extrabold text-slate-800 text-lg md:text-xl font-brand">${p.size}</h3>
@@ -510,7 +611,7 @@ function renderStock() {
         <div class="flex items-center justify-between mb-4 bg-slate-50 rounded-2xl px-4 py-3">
           <span class="text-sm font-semibold text-slate-500">Остаток:</span>
           <div class="flex items-center space-x-2">
-            <span class="text-lg font-extrabold ${isLowStock ? 'text-rose-600' : 'text-slate-800'}">
+            <span class="text-lg font-extrabold ${isLowStock ? 'text-rose-600 font-brand animate-pulse' : 'text-slate-800'}">
               ${p.stock} пачек
             </span>
             ${isLowStock 
@@ -526,9 +627,7 @@ function renderStock() {
         <button onclick="openTransactionModal('${p.id}', 'purchase')" class="py-3 px-4 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-2xl text-sm transition-all border border-sky-100 flex items-center justify-center space-x-1.5 active:scale-95">
           <span>📦 + Закуп</span>
         </button>
-        <button onclick="openTransactionModal('${p.id}', 'sale')" class="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-sm transition-all shadow-sm flex items-center justify-center space-x-1.5 active:scale-95">
-          <span>💸 $ Продать</span>
-        </button>
+        ${saleBtn}
       </div>
     `;
 
@@ -659,6 +758,10 @@ async function syncLocalData() {
 // Handle transaction confirmation
 async function handleTransactionSubmit(e) {
   e.preventDefault();
+
+  if (state.isSubmitting) return;
+  state.isSubmitting = true;
+  setTimeout(() => { state.isSubmitting = false; }, 1000);
   
   const p = state.selectedProduct;
   const qty = parseInt(state.formQty);
@@ -781,6 +884,10 @@ async function handlePayDebt(id, name, amount) {
 // Handle pay-debt-form submission
 async function handlePayDebtSubmit(e) {
   e.preventDefault();
+
+  if (state.isSubmitting) return;
+  state.isSubmitting = true;
+  setTimeout(() => { state.isSubmitting = false; }, 1000);
   
   const id = document.getElementById('pay-debt-cust-id').value;
   const name = document.getElementById('pay-debt-cust-name').value;
@@ -823,6 +930,11 @@ async function handlePayDebtSubmit(e) {
 // Create / Edit Product
 async function handleSaveProduct(e) {
   e.preventDefault();
+
+  if (state.isSubmitting) return;
+  state.isSubmitting = true;
+  setTimeout(() => { state.isSubmitting = false; }, 1000);
+
   const id = document.getElementById('prod-id').value;
   const size = document.getElementById('prod-size').value.trim();
   const purchase_price = parseFloat(document.getElementById('prod-purchase-price').value) || 0;
@@ -967,12 +1079,22 @@ function setupFormHelpers() {
   document.getElementById('qty-plus-5').onclick = () => adjustQty(state.settings ? state.settings.qtyBtn2 : 5);
   
   document.getElementById('trans-qty').oninput = (e) => {
-    state.formQty = parseInt(e.target.value) || 1;
+    let val = parseInt(e.target.value);
+    if (isNaN(val) || val < 1) {
+      val = 1;
+      e.target.value = 1;
+    }
+    state.formQty = val;
     updateTransactionTotal();
   };
 
   document.getElementById('trans-price').oninput = (e) => {
-    state.formPrice = parseFloat(e.target.value) || 0;
+    let val = parseFloat(e.target.value);
+    if (isNaN(val) || val < 0) {
+      val = 0;
+      e.target.value = 0;
+    }
+    state.formPrice = val;
     updateTransactionTotal();
   };
 
@@ -1225,6 +1347,11 @@ function openCustomerModal(customerId) {
 
 async function handleSaveCustomer(e) {
   e.preventDefault();
+
+  if (state.isSubmitting) return;
+  state.isSubmitting = true;
+  setTimeout(() => { state.isSubmitting = false; }, 1000);
+
   const id = document.getElementById('cust-id').value;
   const name = document.getElementById('cust-name').value.trim();
   const phone = document.getElementById('cust-phone').value.trim();
@@ -1372,11 +1499,41 @@ async function saveSellerSettings(e) {
   if (e) e.preventDefault();
   if (!state.currentUser) return;
 
+  if (state.isSubmitting) return;
+  state.isSubmitting = true;
+  setTimeout(() => { state.isSubmitting = false; }, 1000);
+
   const darkMode = document.getElementById('modal-settings-dark-mode').checked;
   const hideProfit = document.getElementById('modal-settings-hide-profit').checked;
   const qtyBtn1 = parseInt(document.getElementById('modal-settings-qty-btn-1').value) || 1;
   const qtyBtn2 = parseInt(document.getElementById('modal-settings-qty-btn-2').value) || 5;
   const defaultPayment = document.getElementById('modal-settings-default-payment').value;
+
+  // Credential updates
+  const newEmail = document.getElementById('settings-new-email').value.trim();
+  const newPassword = document.getElementById('settings-new-password').value.trim();
+  const currentPassword = document.getElementById('settings-current-password').value.trim();
+
+  if (newEmail || newPassword) {
+    if (!currentPassword) {
+      showNotification('Введите текущий пароль для изменения email/пароля!', 'warning');
+      return;
+    }
+    showLoader(true);
+    const updateRes = await window.db.updateAccountDetails(newEmail, newPassword, currentPassword);
+    showLoader(false);
+    
+    if (!updateRes.success) {
+      showNotification(updateRes.error || 'Ошибка изменения аккаунта', 'error');
+      return;
+    } else {
+      showNotification(updateRes.message, 'success');
+      // Reset input fields
+      document.getElementById('settings-new-email').value = '';
+      document.getElementById('settings-new-password').value = '';
+      document.getElementById('settings-current-password').value = '';
+    }
+  }
 
   state.settings = { darkMode, hideProfit, qtyBtn1, qtyBtn2, defaultPayment };
 
@@ -1385,7 +1542,7 @@ async function saveSellerSettings(e) {
 
   applySellerSettings();
   closeModal();
-  showNotification('Настройки продавца сохранены!', 'success');
+  showNotification('Настройки сохранены!', 'success');
 }
 
 // Admin panel rendering
@@ -1520,7 +1677,7 @@ async function renderAdminPanel() {
   if (codes.length === 0) {
     codesList.innerHTML = `
       <tr>
-        <td colspan="4" class="py-4 text-center text-slate-400 dark:text-slate-500">Коды еще не сгенерированы. Нажмите "+ Сгенерировать код" вверху.</td>
+        <td colspan="5" class="py-4 text-center text-slate-400 dark:text-slate-500">Коды еще не сгенерированы. Нажмите "+ Сгенерировать код" вверху.</td>
       </tr>`;
   } else {
     const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
@@ -1543,6 +1700,12 @@ async function renderAdminPanel() {
 
       const dateCreated = new Date(c.created_at).toLocaleDateString([], { day: '2-digit', month: '2-digit', year: 'numeric' });
 
+      const deleteAction = isUsed
+        ? `<span class="text-slate-400 text-xs">—</span>`
+        : `<button onclick="handleDeleteCode('${c.code}')" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-all" title="Удалить код">
+             <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+           </button>`;
+
       const tr = document.createElement('tr');
       tr.className = 'border-b border-slate-100 dark:border-slate-700';
       tr.innerHTML = `
@@ -1550,11 +1713,108 @@ async function renderAdminPanel() {
         <td class="py-3.5 px-2">${statusBadge}</td>
         <td class="py-3.5 px-2 font-medium text-slate-500 dark:text-slate-400 text-xs">${userEmail}</td>
         <td class="py-3.5 px-2 text-slate-400 text-xs">${dateCreated}</td>
+        <td class="py-3.5 px-2">${deleteAction}</td>
       `;
       codesList.appendChild(tr);
     });
   }
+
+  // Render user subscriptions list
+  const usersList = document.getElementById('admin-users-list');
+  if (usersList) {
+    usersList.innerHTML = '';
+    const users = await window.db.getUsersList();
+    
+    // Filter out root admin users
+    const sellersOnly = users.filter(u => u.email.toLowerCase() !== 'admin' && u.email.toLowerCase() !== 'gakuzya@gmail.com');
+    
+    if (sellersOnly.length === 0) {
+      usersList.innerHTML = `
+        <tr>
+          <td colspan="5" class="py-4 text-center text-slate-400 dark:text-slate-500">Нет зарегистрированных продавцов.</td>
+        </tr>`;
+    } else {
+      sellersOnly.forEach(u => {
+        const tr = document.createElement('tr');
+        tr.className = 'border-b border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-300';
+        
+        const subEndText = u.subscription_end 
+          ? new Date(u.subscription_end).toLocaleDateString([], { day: '2-digit', month: '2-digit', year: 'numeric' }) 
+          : 'Безлимит ∞';
+          
+        const expired = u.subscription_end ? new Date(u.subscription_end) < new Date() : false;
+        const subBadge = u.subscription_end 
+          ? (expired 
+              ? `<span class="text-rose-600 font-bold">${subEndText} (Истекла)</span>`
+              : `<span class="text-slate-800 dark:text-slate-200 font-semibold">${subEndText}</span>`)
+          : `<span class="text-emerald-600 font-bold">Безлимит ∞</span>`;
+          
+        const statusBadge = u.online 
+          ? `<span class="inline-flex items-center text-emerald-600 font-semibold"><span class="w-2 h-2 bg-emerald-500 rounded-full mr-1.5 animate-pulse"></span> Онлайн</span>`
+          : `<span class="inline-flex items-center text-slate-400"><span class="w-2 h-2 bg-slate-350 dark:bg-slate-650 rounded-full mr-1.5"></span> Офлайн</span>`;
+          
+        tr.innerHTML = `
+          <td class="py-3 px-2 font-semibold truncate max-w-[150px]" title="${u.email}">${u.email}</td>
+          <td class="py-3 px-2 font-mono font-bold text-sky-600 dark:text-sky-400">${u.invite_code}</td>
+          <td class="py-3 px-2">${statusBadge}</td>
+          <td class="py-3 px-2 text-xs">${subBadge}</td>
+          <td class="py-3 px-2">
+            <select onchange="handleExtendSubscription('${u.id}', this)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white cursor-pointer transition-all">
+              <option value="">Выбрать...</option>
+              <option value="1">+1 мес</option>
+              <option value="2">+2 мес</option>
+              <option value="3">+3 мес</option>
+              <option value="6">+6 мес</option>
+              <option value="unlimited">Безлимит</option>
+            </select>
+          </td>
+        `;
+        usersList.appendChild(tr);
+      });
+    }
+  }
 }
+
+async function handleExtendSubscription(userId, selectEl) {
+  const value = selectEl.value;
+  if (!value) return;
+
+  const confirmExtend = await showConfirm('Продлить подписку', `Вы уверены, что хотите продлить подписку для этого продавца?`);
+  if (!confirmExtend) {
+    selectEl.value = '';
+    return;
+  }
+
+  showLoader(true);
+  const res = await window.db.extendUserSubscription(userId, value);
+  showLoader(false);
+
+  if (res.success) {
+    showNotification(res.message, 'success');
+    renderAdminPanel();
+  } else {
+    showNotification(res.error || 'Ошибка продления подписки', 'error');
+    selectEl.value = '';
+  }
+}
+window.handleExtendSubscription = handleExtendSubscription;
+
+async function handleDeleteCode(code) {
+  const confirmDelete = await showConfirm('Удалить код доступа', `Вы уверены, что хотите удалить код ${code}?`);
+  if (!confirmDelete) return;
+
+  showLoader(true);
+  const res = await window.db.deleteUnusedCode(code);
+  showLoader(false);
+  
+  if (res.success) {
+    showNotification('Код удален', 'success');
+    renderAdminPanel();
+  } else {
+    showNotification(res.error || 'Не удалось удалить код', 'error');
+  }
+}
+window.handleDeleteCode = handleDeleteCode;
 
 async function handleGenerateSellerCode() {
   showLoader(true);

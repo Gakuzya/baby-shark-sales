@@ -1642,7 +1642,7 @@ async function renderAdminPanel() {
   const logsList = document.getElementById('admin-activity-logs-list');
   if (logsList) {
     logsList.innerHTML = '';
-    const logs = window.db.getActivityLogs();
+    const logs = await window.db.getActivityLogs();
     const reversedLogs = [...logs].reverse();
     if (reversedLogs.length === 0) {
       logsList.innerHTML = `

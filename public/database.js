@@ -21,6 +21,61 @@ class DatabaseManager {
     this.initSupabase();
   }
 
+  async getLocalDb() {
+    try {
+      const response = await fetch('/api/local/db');
+      if (response.ok) {
+        const db = await response.json();
+        if (!db.accounts) db.accounts = [];
+        if (!db.seller_codes) db.seller_codes = [];
+        if (!db.activity_log) db.activity_log = [];
+        if (!db.products) db.products = {};
+        if (!db.transactions) db.transactions = {};
+        if (!db.customers) db.customers = {};
+        localStorage.setItem('baby_shark_local_db', JSON.stringify(db));
+        return db;
+      }
+    } catch (e) {
+      console.warn('Failed to fetch local database from server, using localStorage cache', e);
+    }
+    const cache = localStorage.getItem('baby_shark_local_db');
+    if (cache) {
+      try {
+        const db = JSON.parse(cache);
+        if (!db.accounts) db.accounts = [];
+        if (!db.seller_codes) db.seller_codes = [];
+        if (!db.activity_log) db.activity_log = [];
+        if (!db.products) db.products = {};
+        if (!db.transactions) db.transactions = {};
+        if (!db.customers) db.customers = {};
+        return db;
+      } catch (e) {}
+    }
+    return {
+      accounts: [],
+      seller_codes: [],
+      activity_log: [],
+      products: {},
+      transactions: {},
+      customers: {}
+    };
+  }
+
+  async saveLocalDb(db) {
+    localStorage.setItem('baby_shark_local_db', JSON.stringify(db));
+    try {
+      const response = await fetch('/api/local/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(db)
+      });
+      return response.ok;
+    } catch (e) {
+      console.warn('Failed to save local database to server', e);
+      return false;
+    }
+  }
+
   // Set auth state change listener
   onAuthStateChange(callback) {
     this.onAuthCallback = callback;
@@ -150,7 +205,7 @@ class DatabaseManager {
           provider: 'supabase'
         };
         localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
-        this.logActivity(data.user.email, 'login');
+        await this.logActivity(data.user.email, 'login');
         this.triggerAuthChange();
         return { success: true, user: this.currentUser };
       } catch (e) {
@@ -160,7 +215,8 @@ class DatabaseManager {
 
     // Local Storage Auth Fallback
     try {
-      const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+      const db = await this.getLocalDb();
+      const accounts = db.accounts || [];
       const userExists = accounts.some(acc => acc.email === normalizedEmail);
       
       if (userExists) {
@@ -169,8 +225,6 @@ class DatabaseManager {
 
       const passwordHash = await hashPassword(password);
       const userId = 'local_' + Math.random().toString(36).substr(2, 9);
-      const isFirst = accounts.length === 0;
-      // Admin is ONLY the hardcoded owner email - not just "first" or any email with 'admin'
       const OWNER_EMAIL = 'gakuzya@gmail.com';
       const isOwner = normalizedEmail === OWNER_EMAIL;
       const subscriptionEnd = isOwner ? null : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(); // 30 days trial
@@ -185,15 +239,26 @@ class DatabaseManager {
       };
       
       accounts.push(newUser);
-      localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
+      db.accounts = accounts;
       
-      this.currentUser = { id: userId, email: normalizedEmail, provider: 'local' };
+      this.currentUser = { id: userId, email: normalizedEmail, provider: 'local', is_admin: isOwner };
       localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
       
       // Initialize default products for new local user
-      this.initializeDefaultData(userId);
+      this.initializeDefaultData(db, userId);
 
-      this.logActivity(normalizedEmail, 'login');
+      // Log activity
+      const actionText = 'Вошел(а) в систему';
+      db.activity_log.push({
+        email: normalizedEmail,
+        action: actionText,
+        timestamp: new Date().toISOString()
+      });
+      if (db.activity_log.length > 200) {
+        db.activity_log.shift();
+      }
+
+      await this.saveLocalDb(db);
       this.triggerAuthChange();
       return { success: true, user: this.currentUser };
     } catch (e) {
@@ -213,7 +278,7 @@ class DatabaseManager {
         is_admin: true
       };
       localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
-      this.logActivity('Admin', 'login');
+      await this.logActivity('Admin', 'login');
       this.triggerAuthChange();
       return { success: true, user: this.currentUser };
     }
@@ -233,7 +298,7 @@ class DatabaseManager {
           provider: 'supabase'
         };
         localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
-        this.logActivity(data.user.email, 'login');
+        await this.logActivity(data.user.email, 'login');
         this.triggerAuthChange();
         return { success: true, user: this.currentUser };
       } catch (e) {
@@ -243,7 +308,8 @@ class DatabaseManager {
 
     // Local Storage Auth Fallback
     try {
-      const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+      const db = await this.getLocalDb();
+      const accounts = db.accounts || [];
       const passwordHash = await hashPassword(password);
       
       const user = accounts.find(acc => acc.email === normalizedEmail && acc.passwordHash === passwordHash);
@@ -252,9 +318,19 @@ class DatabaseManager {
         return { success: false, error: 'Неверный email или пароль' };
       }
 
-      this.currentUser = { id: user.id, email: user.email, provider: 'local' };
+      this.currentUser = { id: user.id, email: user.email, provider: 'local', is_admin: user.is_admin };
       localStorage.setItem('baby_shark_session', JSON.stringify(this.currentUser));
-      this.logActivity(user.email, 'login');
+
+      db.activity_log.push({
+        email: user.email,
+        action: 'Вошел(а) в систему',
+        timestamp: new Date().toISOString()
+      });
+      if (db.activity_log.length > 200) {
+        db.activity_log.shift();
+      }
+      await this.saveLocalDb(db);
+
       this.triggerAuthChange();
       return { success: true, user: this.currentUser };
     } catch (e) {
@@ -264,7 +340,7 @@ class DatabaseManager {
 
   async signOut() {
     if (this.currentUser) {
-      this.logActivity(this.currentUser.email || this.currentUser.id, 'logout');
+      await this.logActivity(this.currentUser.email || this.currentUser.id, 'logout');
     }
     if (this.supabase) {
       await this.supabase.auth.signOut();
@@ -275,27 +351,28 @@ class DatabaseManager {
     return { success: true };
   }
 
-  logActivity(email, action) {
+  async logActivity(email, action) {
     try {
-      const logs = JSON.parse(localStorage.getItem('baby_shark_activity_log') || '[]');
+      const db = await this.getLocalDb();
       const actionText = action === 'login' ? 'Вошел(а) в систему' : 'Вышел(а) из системы';
-      logs.push({
+      db.activity_log.push({
         email: email,
         action: actionText,
         timestamp: new Date().toISOString()
       });
-      if (logs.length > 200) {
-        logs.shift();
+      if (db.activity_log.length > 200) {
+        db.activity_log.shift();
       }
-      localStorage.setItem('baby_shark_activity_log', JSON.stringify(logs));
+      await this.saveLocalDb(db);
     } catch (e) {
       console.error('Failed to log activity', e);
     }
   }
 
-  getActivityLogs() {
+  async getActivityLogs() {
     try {
-      return JSON.parse(localStorage.getItem('baby_shark_activity_log') || '[]');
+      const db = await this.getLocalDb();
+      return db.activity_log || [];
     } catch (e) {
       console.error('Failed to get activity logs', e);
       return [];
@@ -306,8 +383,8 @@ class DatabaseManager {
     return this.currentUser;
   }
 
-  // Load template products so that the user has something to see instantly
-  initializeDefaultData(userId) {
+  // Load template data inside the provided db object
+  initializeDefaultData(db, userId) {
     const defaultProducts = [
       { id: 'p1', size: 'Размер 1 (2-5 кг)', stock: 5, purchase_price: 3500, selling_price: 4500, notes: 'Для новорожденных' },
       { id: 'p2', size: 'Размер 2 (3-6 кг)', stock: 2, purchase_price: 3800, selling_price: 4800, notes: 'Малый размер' },
@@ -315,7 +392,8 @@ class DatabaseManager {
       { id: 'p4', size: 'Размер 4 (7-18 кг)', stock: 12, purchase_price: 4500, selling_price: 6000, notes: 'Средний размер' },
       { id: 'p5', size: 'Размер 5 (11-25 кг)', stock: 1, purchase_price: 4800, selling_price: 6500, notes: 'Крупный размер' }
     ];
-    localStorage.setItem(`baby_shark_user_${userId}_products`, JSON.stringify(defaultProducts));
+    if (!db.products) db.products = {};
+    db.products[userId] = defaultProducts;
     
     // Initial Transaction History
     const defaultTransactions = [
@@ -323,13 +401,15 @@ class DatabaseManager {
       { id: 't2', product_id: 'p3', type: 'sale', quantity: 2, amount: 11000, payment_method: 'cash', customer_name: '', timestamp: new Date(Date.now() - 3600000 * 2).toISOString() },
       { id: 't3', product_id: 'p2', type: 'sale', quantity: 1, amount: 4800, payment_method: 'debt', customer_name: 'Алия (соседка)', timestamp: new Date(Date.now() - 3600000).toISOString() }
     ];
-    localStorage.setItem(`baby_shark_user_${userId}_transactions`, JSON.stringify(defaultTransactions));
+    if (!db.transactions) db.transactions = {};
+    db.transactions[userId] = defaultTransactions;
 
     // Initial Customers list
     const defaultCustomers = [
       { id: 'c1', name: 'Алия (соседка)', phone: '+7 707 123 4567', debt_amount: 4800 }
     ];
-    localStorage.setItem(`baby_shark_user_${userId}_customers`, JSON.stringify(defaultCustomers));
+    if (!db.customers) db.customers = {};
+    db.customers[userId] = defaultCustomers;
   }
 
   // ================= PRODUCTS CRUD =================
@@ -351,8 +431,8 @@ class DatabaseManager {
     }
 
     // Local Storage
-    const key = `baby_shark_user_${this.currentUser.id}_products`;
-    const products = JSON.parse(localStorage.getItem(key) || '[]');
+    const db = await this.getLocalDb();
+    const products = db.products[this.currentUser.id] || [];
     return products.sort((a, b) => a.size.localeCompare(b.size));
   }
 
@@ -389,8 +469,9 @@ class DatabaseManager {
     }
 
     // Local Storage
-    const key = `baby_shark_user_${this.currentUser.id}_products`;
-    const products = JSON.parse(localStorage.getItem(key) || '[]');
+    const db = await this.getLocalDb();
+    if (!db.products[this.currentUser.id]) db.products[this.currentUser.id] = [];
+    const products = db.products[this.currentUser.id];
 
     if (product.id) {
       const idx = products.findIndex(p => p.id === product.id);
@@ -402,7 +483,8 @@ class DatabaseManager {
       products.push(product);
     }
     
-    localStorage.setItem(key, JSON.stringify(products));
+    db.products[this.currentUser.id] = products;
+    await this.saveLocalDb(db);
     return product;
   }
 
@@ -424,12 +506,12 @@ class DatabaseManager {
     }
 
     // Local Storage
-    const key = `baby_shark_user_${this.currentUser.id}_products`;
-    let products = JSON.parse(localStorage.getItem(key) || '[]');
+    const db = await this.getLocalDb();
+    const products = db.products[this.currentUser.id] || [];
     const lengthBefore = products.length;
-    products = products.filter(p => p.id !== productId);
-    localStorage.setItem(key, JSON.stringify(products));
-    return products.length < lengthBefore;
+    db.products[this.currentUser.id] = products.filter(p => p.id !== productId);
+    await this.saveLocalDb(db);
+    return db.products[this.currentUser.id].length < lengthBefore;
   }
 
   // ================= TRANSACTIONS CRUD =================
@@ -451,9 +533,9 @@ class DatabaseManager {
     }
 
     // Local Storage
-    const key = `baby_shark_user_${this.currentUser.id}_transactions`;
-    return JSON.parse(localStorage.getItem(key) || '[]')
-      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    const db = await this.getLocalDb();
+    const transactions = db.transactions[this.currentUser.id] || [];
+    return transactions.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
   }
 
   async addTransaction(transaction) {
@@ -505,15 +587,15 @@ class DatabaseManager {
     }
 
     // Local Storage
-    const transKey = `baby_shark_user_${this.currentUser.id}_transactions`;
-    const transactions = JSON.parse(localStorage.getItem(transKey) || '[]');
+    const db = await this.getLocalDb();
+    if (!db.transactions[this.currentUser.id]) db.transactions[this.currentUser.id] = [];
     
     transaction.id = 'trans_' + Math.random().toString(36).substr(2, 9);
     if (!transaction.timestamp) {
       transaction.timestamp = new Date().toISOString();
     }
-    transactions.push(transaction);
-    localStorage.setItem(transKey, JSON.stringify(transactions));
+    db.transactions[this.currentUser.id].push(transaction);
+    await this.saveLocalDb(db);
     
     return transaction;
   }
@@ -566,9 +648,10 @@ class DatabaseManager {
     }
 
     // Local Storage
-    const transKey = `baby_shark_user_${this.currentUser.id}_transactions`;
-    const filtered = transactions.filter(t => t.id !== transactionId);
-    localStorage.setItem(transKey, JSON.stringify(filtered));
+    const db = await this.getLocalDb();
+    const userTransactions = db.transactions[this.currentUser.id] || [];
+    db.transactions[this.currentUser.id] = userTransactions.filter(t => t.id !== transactionId);
+    await this.saveLocalDb(db);
     return true;
   }
 
@@ -591,8 +674,8 @@ class DatabaseManager {
     }
 
     // Local Storage
-    const key = `baby_shark_user_${this.currentUser.id}_customers`;
-    return JSON.parse(localStorage.getItem(key) || '[]');
+    const db = await this.getLocalDb();
+    return db.customers[this.currentUser.id] || [];
   }
 
   async adjustCustomerDebt(customerName, amountDiff) {
@@ -640,19 +723,22 @@ class DatabaseManager {
     }
 
     // Local Storage
-    const key = `baby_shark_user_${this.currentUser.id}_customers`;
+    const db = await this.getLocalDb();
+    if (!db.customers[this.currentUser.id]) db.customers[this.currentUser.id] = [];
+    const localCustomers = db.customers[this.currentUser.id];
+
     if (!customer.id) {
       customer.id = 'cust_' + Math.random().toString(36).substr(2, 9);
-      customers.push(customer);
+      localCustomers.push(customer);
     } else {
-      const idx = customers.findIndex(c => c.id === customer.id);
+      const idx = localCustomers.findIndex(c => c.id === customer.id);
       if (idx !== -1) {
-        customers[idx] = customer;
+        localCustomers[idx] = customer;
       }
     }
 
-    // Filter out customers with 0 debt and no phone to keep list clean (optional, but let's keep them all for reference)
-    localStorage.setItem(key, JSON.stringify(customers));
+    db.customers[this.currentUser.id] = localCustomers;
+    await this.saveLocalDb(db);
     return customer;
   }
 
@@ -674,12 +760,13 @@ class DatabaseManager {
       }
     }
 
-    const key = `baby_shark_user_${this.currentUser.id}_customers`;
-    const customers = await this.getCustomers();
-    const idx = customers.findIndex(c => c.id === customer.id);
+    const db = await this.getLocalDb();
+    const localCustomers = db.customers[this.currentUser.id] || [];
+    const idx = localCustomers.findIndex(c => c.id === customer.id);
     if (idx !== -1) {
-      customers[idx] = { ...customers[idx], ...customer };
-      localStorage.setItem(key, JSON.stringify(customers));
+      localCustomers[idx] = { ...localCustomers[idx], ...customer };
+      db.customers[this.currentUser.id] = localCustomers;
+      await this.saveLocalDb(db);
       return customer;
     }
     return null;
@@ -691,19 +778,18 @@ class DatabaseManager {
 
     try {
       const localUserId = this.currentUser.id;
-      // Get all local data
-      const localProducts = JSON.parse(localStorage.getItem(`baby_shark_user_${localUserId}_products`) || '[]');
-      const localTransactions = JSON.parse(localStorage.getItem(`baby_shark_user_${localUserId}_transactions`) || '[]');
-      const localCustomers = JSON.parse(localStorage.getItem(`baby_shark_user_${localUserId}_customers`) || '[]');
+      const db = await this.getLocalDb();
+      const localProducts = db.products[localUserId] || [];
+      const localTransactions = db.transactions[localUserId] || [];
+      const localCustomers = db.customers[localUserId] || [];
 
-      // 1. Sync Products (Mapping old local IDs to new ones if necessary, but we can preserve IDs since we use text/UUID loosely, or Supabase accepts any UUID/valid keys)
-      // Clear cloud and upload, or insert. Let's insert them:
+      // 1. Sync Products
       for (const p of localProducts) {
         const prodData = { size: p.size, stock: p.stock, purchase_price: p.purchase_price, selling_price: p.selling_price, notes: p.notes, user_id: this.currentUser.id };
         await this.supabase.from('products').insert(prodData);
       }
 
-      // Re-fetch products from cloud to map transaction relations correctly based on Size Name
+      // Re-fetch products from cloud
       const cloudProducts = await this.getProducts();
 
       // 2. Sync Customers
@@ -714,10 +800,8 @@ class DatabaseManager {
 
       // 3. Sync Transactions
       for (const t of localTransactions) {
-        // Find matching local product
         const localProd = localProducts.find(p => p.id === t.product_id);
         if (localProd) {
-          // Find equivalent cloud product
           const cloudProd = cloudProducts.find(p => p.size === localProd.size);
           if (cloudProd) {
             const transData = {
@@ -751,12 +835,9 @@ class DatabaseManager {
     if (this.currentUser.email && this.currentUser.email.toLowerCase() === OWNER_EMAIL) {
       return true;
     }
-    if (this.currentUser.provider === 'local') {
-      const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
-      const acc = accounts.find(a => a.id === this.currentUser.id);
-      return acc ? !!acc.is_admin : false;
+    if (this.currentUser.is_admin) {
+      return true;
     }
-    // Supabase: only owner email gets admin
     return false;
   }
 
@@ -765,7 +846,8 @@ class DatabaseManager {
     if (this.isAdmin()) return true;
 
     if (this.currentUser.provider === 'local') {
-      const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+      const db = await this.getLocalDb();
+      const accounts = db.accounts || [];
       const acc = accounts.find(a => a.id === this.currentUser.id);
       return acc ? !!acc.seller_code : false;
     }
@@ -797,6 +879,7 @@ class DatabaseManager {
     }
     return false;
   }
+
 
   async addCustomer(name, phone, debt = 0) {
     if (!this.currentUser) return null;
@@ -835,10 +918,11 @@ class DatabaseManager {
     }
 
     // Local Storage
-    const key = `baby_shark_user_${this.currentUser.id}_customers`;
+    const db = await this.getLocalDb();
+    if (!db.customers[this.currentUser.id]) db.customers[this.currentUser.id] = [];
     customer.id = 'cust_' + Math.random().toString(36).substr(2, 9);
-    customers.push(customer);
-    localStorage.setItem(key, JSON.stringify(customers));
+    db.customers[this.currentUser.id].push(customer);
+    await this.saveLocalDb(db);
     return customer;
   }
 
@@ -877,8 +961,8 @@ class DatabaseManager {
     }
 
     // Local Storage
-    const key = 'baby_shark_global_seller_codes';
-    const codes = JSON.parse(localStorage.getItem(key) || '[]');
+    const db = await this.getLocalDb();
+    const codes = db.seller_codes || [];
     if (codes.some(c => c.code === code)) {
       return this.generateSellerCode();
     }
@@ -890,7 +974,8 @@ class DatabaseManager {
       used_at: null
     };
     codes.push(newCode);
-    localStorage.setItem(key, JSON.stringify(codes));
+    db.seller_codes = codes;
+    await this.saveLocalDb(db);
     return { success: true, code: newCode };
   }
 
@@ -912,8 +997,8 @@ class DatabaseManager {
     }
 
     // Local Storage
-    const key = 'baby_shark_global_seller_codes';
-    return JSON.parse(localStorage.getItem(key) || '[]').reverse();
+    const db = await this.getLocalDb();
+    return [...(db.seller_codes || [])].reverse();
   }
 
   async verifyAndUseCode(code) {
@@ -964,8 +1049,8 @@ class DatabaseManager {
     }
 
     // Local Storage
-    const key = 'baby_shark_global_seller_codes';
-    const codes = JSON.parse(localStorage.getItem(key) || '[]');
+    const db = await this.getLocalDb();
+    const codes = db.seller_codes || [];
     const idx = codes.findIndex(c => this.normalizeCodeForComparison(c.code) === cleanCodeNormalized);
 
     if (idx === -1) {
@@ -979,14 +1064,16 @@ class DatabaseManager {
     const actualCode = codes[idx].code;
     codes[idx].user_id = this.currentUser.id;
     codes[idx].used_at = new Date().toISOString();
-    localStorage.setItem(key, JSON.stringify(codes));
 
-    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const accounts = db.accounts || [];
     const accIdx = accounts.findIndex(a => a.id === this.currentUser.id);
     if (accIdx !== -1) {
       accounts[accIdx].seller_code = actualCode;
-      localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
     }
+
+    db.seller_codes = codes;
+    db.accounts = accounts;
+    await this.saveLocalDb(db);
 
     return { success: true, message: 'Код успешно активирован!' };
   }
@@ -1082,7 +1169,8 @@ class DatabaseManager {
 
     // Local Storage
     try {
-      const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+      const db = await this.getLocalDb();
+      const accounts = db.accounts || [];
       const sellerAccounts = accounts.filter(a => !a.is_admin);
 
       let totalSales = 0;
@@ -1093,9 +1181,9 @@ class DatabaseManager {
 
       accounts.forEach(acc => {
         const userId = acc.id;
-        const products = JSON.parse(localStorage.getItem(`baby_shark_user_${userId}_products`) || '[]');
-        const transactions = JSON.parse(localStorage.getItem(`baby_shark_user_${userId}_transactions`) || '[]');
-        const customers = JSON.parse(localStorage.getItem(`baby_shark_user_${userId}_customers`) || '[]');
+        const products = db.products[userId] || [];
+        const transactions = db.transactions[userId] || [];
+        const customers = db.customers[userId] || [];
         
         totalProductsCount += products.length;
 
@@ -1170,7 +1258,8 @@ class DatabaseManager {
     }
 
     // Local
-    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const db = await this.getLocalDb();
+    const accounts = db.accounts || [];
     const acc = accounts.find(a => a.id === this.currentUser.id);
     if (!acc) return { success: false, expired: false };
 
@@ -1198,11 +1287,13 @@ class DatabaseManager {
     }
 
     // Local
-    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const db = await this.getLocalDb();
+    const accounts = db.accounts || [];
     const idx = accounts.findIndex(a => a.id === this.currentUser.id);
     if (idx !== -1) {
       accounts[idx].last_seen = nowStr;
-      localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
+      db.accounts = accounts;
+      await this.saveLocalDb(db);
     }
   }
 
@@ -1222,7 +1313,8 @@ class DatabaseManager {
     }
 
     // Local Storage Mock
-    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const db = await this.getLocalDb();
+    const accounts = db.accounts || [];
     const accIdx = accounts.findIndex(a => a.email === normalizedEmail);
     if (accIdx === -1) {
       return { success: false, error: 'Пользователь с таким email не найден' };
@@ -1231,7 +1323,8 @@ class DatabaseManager {
     // Reset password to '123456' for local mock demo
     const newHash = await hashPassword('123456');
     accounts[accIdx].passwordHash = newHash;
-    localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
+    db.accounts = accounts;
+    await this.saveLocalDb(db);
     return { success: true, message: 'Режим офлайн: пароль сброшен в "123456". Введите его для входа.' };
   }
 
@@ -1273,7 +1366,8 @@ class DatabaseManager {
     }
 
     // Local
-    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const db = await this.getLocalDb();
+    const accounts = db.accounts || [];
     const idx = accounts.findIndex(a => a.id === this.currentUser.id);
     if (idx === -1) return { success: false, error: 'Пользователь не найден' };
 
@@ -1296,7 +1390,8 @@ class DatabaseManager {
       accounts[idx].passwordHash = await hashPassword(newPassword);
     }
 
-    localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
+    db.accounts = accounts;
+    await this.saveLocalDb(db);
     this.triggerAuthChange();
     return { success: true, message: 'Данные аккаунта успешно обновлены!' };
   }
@@ -1328,7 +1423,8 @@ class DatabaseManager {
     }
 
     // Local
-    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const db = await this.getLocalDb();
+    const accounts = db.accounts || [];
     return accounts.map(a => ({
       id: a.id,
       email: a.email,
@@ -1360,7 +1456,8 @@ class DatabaseManager {
           }
         } catch (e) {}
       } else {
-        const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+        const db = await this.getLocalDb();
+        const accounts = db.accounts || [];
         const acc = accounts.find(a => a.id === userId);
         if (acc && acc.subscription_end && new Date(acc.subscription_end) > new Date()) {
           baseDate = new Date(acc.subscription_end);
@@ -1386,11 +1483,13 @@ class DatabaseManager {
     }
 
     // Local
-    const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
+    const db = await this.getLocalDb();
+    const accounts = db.accounts || [];
     const idx = accounts.findIndex(a => a.id === userId);
     if (idx !== -1) {
       accounts[idx].subscription_end = newDateStr;
-      localStorage.setItem('baby_shark_accounts', JSON.stringify(accounts));
+      db.accounts = accounts;
+      await this.saveLocalDb(db);
       return { success: true, message: 'Подписка пользователя успешно продлена!' };
     }
     return { success: false, error: 'Пользователь не найден' };
@@ -1415,14 +1514,14 @@ class DatabaseManager {
     }
 
     // Local
-    const key = 'baby_shark_global_seller_codes';
-    let codes = JSON.parse(localStorage.getItem(key) || '[]');
+    const db = await this.getLocalDb();
+    const codes = db.seller_codes || [];
     const codeObj = codes.find(c => c.code === code);
     if (codeObj && codeObj.user_id) {
       return { success: false, error: 'Код уже использован и не может быть удален' };
     }
-    codes = codes.filter(c => c.code !== code);
-    localStorage.setItem(key, JSON.stringify(codes));
+    db.seller_codes = codes.filter(c => c.code !== code);
+    await this.saveLocalDb(db);
     return { success: true };
   }
 
@@ -1444,10 +1543,10 @@ class DatabaseManager {
     }
 
     // Local
-    const key = 'baby_shark_global_seller_codes';
-    let codes = JSON.parse(localStorage.getItem(key) || '[]');
-    codes = codes.filter(c => c.user_id !== null); // Keep only used ones
-    localStorage.setItem(key, JSON.stringify(codes));
+    const db = await this.getLocalDb();
+    const codes = db.seller_codes || [];
+    db.seller_codes = codes.filter(c => c.user_id !== null); // Keep only used ones
+    await this.saveLocalDb(db);
     return { success: true };
   }
 }

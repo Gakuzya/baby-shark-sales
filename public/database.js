@@ -383,33 +383,90 @@ class DatabaseManager {
     return this.currentUser;
   }
 
-  // Load template data inside the provided db object
+  // Load Baby Shark product catalog for new users
+  // FIX: Financial counters start at 0 (no demo transactions)
   initializeDefaultData(db, userId) {
+    // ===== BABY SHARK CATALOG =====
+    // category: 'classic-diapers' | 'classic-pants' | 'premium-diapers' | 'premium-pants' | 'chemistry'
     const defaultProducts = [
-      { id: 'p1', size: 'Размер 1 (2-5 кг)', stock: 5, purchase_price: 3500, selling_price: 4500, notes: 'Для новорожденных' },
-      { id: 'p2', size: 'Размер 2 (3-6 кг)', stock: 2, purchase_price: 3800, selling_price: 4800, notes: 'Малый размер' },
-      { id: 'p3', size: 'Размер 3 (4-9 кг)', stock: 8, purchase_price: 4200, selling_price: 5500, notes: 'Самый ходовой' },
-      { id: 'p4', size: 'Размер 4 (7-18 кг)', stock: 12, purchase_price: 4500, selling_price: 6000, notes: 'Средний размер' },
-      { id: 'p5', size: 'Размер 5 (11-25 кг)', stock: 1, purchase_price: 4800, selling_price: 6500, notes: 'Крупный размер' }
+      // --- Классика: Подгузники (закуп 6500, прод. 8500) ---
+      { id: 'bs_cd_nb',  size: 'Классика | Подгузники NB',   stock: 0, purchase_price: 6500, selling_price: 8500, notes: '70 шт. в пачке', category: 'classic-diapers' },
+      { id: 'bs_cd_s',   size: 'Классика | Подгузники S',    stock: 0, purchase_price: 6500, selling_price: 8500, notes: '74 шт. в пачке', category: 'classic-diapers' },
+      { id: 'bs_cd_m',   size: 'Классика | Подгузники M',    stock: 0, purchase_price: 6500, selling_price: 8500, notes: '62 шт. в пачке', category: 'classic-diapers' },
+      { id: 'bs_cd_l',   size: 'Классика | Подгузники L',    stock: 0, purchase_price: 6500, selling_price: 8500, notes: '54 шт. в пачке', category: 'classic-diapers' },
+      { id: 'bs_cd_xl',  size: 'Классика | Подгузники XL',   stock: 0, purchase_price: 6500, selling_price: 8500, notes: '46 шт. в пачке', category: 'classic-diapers' },
+      { id: 'bs_cd_xxl', size: 'Классика | Подгузники XXL',  stock: 0, purchase_price: 6500, selling_price: 8500, notes: '44 шт. в пачке', category: 'classic-diapers' },
+      // --- Классика: Трусики (закуп 6500, прод. 8500) ---
+      { id: 'bs_cp_m',    size: 'Классика | Трусики M',      stock: 0, purchase_price: 6500, selling_price: 8500, notes: '54 шт. в пачке', category: 'classic-pants' },
+      { id: 'bs_cp_l',    size: 'Классика | Трусики L',      stock: 0, purchase_price: 6500, selling_price: 8500, notes: '50 шт. в пачке', category: 'classic-pants' },
+      { id: 'bs_cp_xl',   size: 'Классика | Трусики XL',     stock: 0, purchase_price: 6500, selling_price: 8500, notes: '46 шт. в пачке', category: 'classic-pants' },
+      { id: 'bs_cp_xxl',  size: 'Классика | Трусики XXL',    stock: 0, purchase_price: 6500, selling_price: 8500, notes: '44 шт. в пачке', category: 'classic-pants' },
+      { id: 'bs_cp_xxxl', size: 'Классика | Трусики XXXL',   stock: 0, purchase_price: 6500, selling_price: 8500, notes: '42 шт. в пачке', category: 'classic-pants' },
+      // --- Премиум: Подгузники (закуп 8900, прод. 11000) ---
+      { id: 'bs_pd_nb',  size: 'Премиум | Подгузники NB',    stock: 0, purchase_price: 8900, selling_price: 11000, notes: '70 шт. в пачке', category: 'premium-diapers' },
+      { id: 'bs_pd_s',   size: 'Премиум | Подгузники S',     stock: 0, purchase_price: 8900, selling_price: 11000, notes: '74 шт. в пачке', category: 'premium-diapers' },
+      { id: 'bs_pd_m',   size: 'Премиум | Подгузники M',     stock: 0, purchase_price: 8900, selling_price: 11000, notes: '62 шт. в пачке', category: 'premium-diapers' },
+      { id: 'bs_pd_l',   size: 'Премиум | Подгузники L',     stock: 0, purchase_price: 8900, selling_price: 11000, notes: '54 шт. в пачке', category: 'premium-diapers' },
+      { id: 'bs_pd_xl',  size: 'Премиум | Подгузники XL',    stock: 0, purchase_price: 8900, selling_price: 11000, notes: '46 шт. в пачке', category: 'premium-diapers' },
+      { id: 'bs_pd_2xl', size: 'Премиум | Подгузники 2XL',   stock: 0, purchase_price: 8900, selling_price: 11000, notes: '44 шт. в пачке', category: 'premium-diapers' },
+      // --- Премиум: Трусики (закуп 8900, прод. 11000) ---
+      { id: 'bs_pp_m',   size: 'Премиум | Трусики M',        stock: 0, purchase_price: 8900, selling_price: 11000, notes: '54 шт. в пачке', category: 'premium-pants' },
+      { id: 'bs_pp_l',   size: 'Премиум | Трусики L',        stock: 0, purchase_price: 8900, selling_price: 11000, notes: '50 шт. в пачке', category: 'premium-pants' },
+      { id: 'bs_pp_xl',  size: 'Премиум | Трусики XL',       stock: 0, purchase_price: 8900, selling_price: 11000, notes: '46 шт. в пачке', category: 'premium-pants' },
+      { id: 'bs_pp_2xl', size: 'Премиум | Трусики 2XL',      stock: 0, purchase_price: 8900, selling_price: 11000, notes: '44 шт. в пачке', category: 'premium-pants' },
+      { id: 'bs_pp_3xl', size: 'Премиум | Трусики 3XL',      stock: 0, purchase_price: 8900, selling_price: 11000, notes: '42 шт. в пачке', category: 'premium-pants' },
+      // --- Бытовая Химия ---
+      { id: 'bs_ch_1',  size: 'Пенка для мытья',             stock: 0, purchase_price: 2000, selling_price: 3000, notes: 'Фрукты, посуда, бутылочки', category: 'chemistry' },
+      { id: 'bs_ch_2',  size: 'Шампунь-гель 2в1',            stock: 0, purchase_price: 2300, selling_price: 3300, notes: 'Детский 2в1', category: 'chemistry' },
+      { id: 'bs_ch_3',  size: 'Гель для стирки',             stock: 0, purchase_price: 4000, selling_price: 5500, notes: 'Для детского белья', category: 'chemistry' },
+      { id: 'bs_ch_4',  size: 'Капсулы для стирки',          stock: 0, purchase_price: 2800, selling_price: 4000, notes: 'Для детской одежды', category: 'chemistry' },
+      { id: 'bs_ch_5',  size: 'Зубная паста',                stock: 0, purchase_price: 1500, selling_price: 2100, notes: 'Детская', category: 'chemistry' },
+      { id: 'bs_ch_6',  size: 'Средство для посуды',         stock: 0, purchase_price: 1700, selling_price: 2400, notes: '', category: 'chemistry' },
+      { id: 'bs_ch_7',  size: 'Шампунь',                     stock: 0, purchase_price: 2500, selling_price: 3500, notes: 'Для волос', category: 'chemistry' },
+      { id: 'bs_ch_8',  size: 'Гель для душа',               stock: 0, purchase_price: 2500, selling_price: 3500, notes: '', category: 'chemistry' }
     ];
     if (!db.products) db.products = {};
     db.products[userId] = defaultProducts;
-    
-    // Initial Transaction History
-    const defaultTransactions = [
-      { id: 't1', product_id: 'p3', type: 'purchase', quantity: 10, amount: 42000, payment_method: 'card', customer_name: '', timestamp: new Date(Date.now() - 3600000 * 5).toISOString() },
-      { id: 't2', product_id: 'p3', type: 'sale', quantity: 2, amount: 11000, payment_method: 'cash', customer_name: '', timestamp: new Date(Date.now() - 3600000 * 2).toISOString() },
-      { id: 't3', product_id: 'p2', type: 'sale', quantity: 1, amount: 4800, payment_method: 'debt', customer_name: 'Алия (соседка)', timestamp: new Date(Date.now() - 3600000).toISOString() }
-    ];
-    if (!db.transactions) db.transactions = {};
-    db.transactions[userId] = defaultTransactions;
 
-    // Initial Customers list
-    const defaultCustomers = [
-      { id: 'c1', name: 'Алия (соседка)', phone: '+7 707 123 4567', debt_amount: 4800 }
-    ];
+    // FIX: Financial counters start at ZERO — no demo transactions
+    if (!db.transactions) db.transactions = {};
+    db.transactions[userId] = [];
+
+    // FIX: No demo debts — clean customer list
     if (!db.customers) db.customers = {};
-    db.customers[userId] = defaultCustomers;
+    db.customers[userId] = [];
+  }
+
+  // ================= STOCK ONLY UPDATE (does NOT affect financial counters) =================
+  // Use this for "Edit Stock" feature — updates stock quantity only, no transaction recorded
+  async updateStockOnly(productId, newStock) {
+    if (!this.currentUser) return false;
+
+    if (this.isCloud()) {
+      try {
+        const { error } = await this.supabase
+          .from('products')
+          .update({ stock: newStock })
+          .eq('id', productId);
+        if (error) throw error;
+        return true;
+      } catch (e) {
+        console.error('Supabase updateStockOnly failed', e);
+        return false;
+      }
+    }
+
+    // Local Storage
+    const db = await this.getLocalDb();
+    const products = db.products[this.currentUser.id] || [];
+    const idx = products.findIndex(p => p.id === productId);
+    if (idx !== -1) {
+      products[idx].stock = Math.max(0, parseInt(newStock) || 0);
+      db.products[this.currentUser.id] = products;
+      await this.saveLocalDb(db);
+      return true;
+    }
+    return false;
   }
 
   // ================= PRODUCTS CRUD =================
@@ -622,8 +679,32 @@ class DatabaseManager {
       }
     }
 
+    // Reverse Barter/Exchange Effect (represented as EXCHANGE_JSON in customer_name)
+    if (trans.customer_name && trans.customer_name.startsWith('EXCHANGE_JSON:')) {
+      try {
+        const data = JSON.parse(trans.customer_name.substring(14));
+        const products = await this.getProducts();
+        
+        // Reverse Give: add stock back to what we gave away
+        const prodGive = products.find(p => p.id === data.give_id);
+        if (prodGive) {
+          prodGive.stock += data.give_qty;
+          await this.saveProduct(prodGive);
+        }
+        
+        // Reverse Get: subtract stock from what we received
+        const prodGet = products.find(p => p.id === data.get_id);
+        if (prodGet) {
+          prodGet.stock = Math.max(0, prodGet.stock - data.get_qty);
+          await this.saveProduct(prodGet);
+        }
+      } catch (e) {
+        console.error('Failed to reverse exchange stock on deletion', e);
+      }
+    }
+
     // Reverse Customer Debt if necessary
-    if (trans.type === 'sale' && trans.customer_name) {
+    if (trans.type === 'sale' && trans.customer_name && !trans.customer_name.startsWith('EXCHANGE_JSON:')) {
       if (trans.payment_method === 'debt') {
         // Undoing a sale made in debt: reduce debt
         await this.adjustCustomerDebt(trans.customer_name, -parseFloat(trans.amount));
@@ -651,6 +732,99 @@ class DatabaseManager {
     const db = await this.getLocalDb();
     const userTransactions = db.transactions[this.currentUser.id] || [];
     db.transactions[this.currentUser.id] = userTransactions.filter(t => t.id !== transactionId);
+    await this.saveLocalDb(db);
+    return true;
+  }
+
+  async exchangeProducts(giveProductId, giveQty, getProductId, getQty) {
+    if (!this.currentUser) return { success: false, error: 'Вы не авторизованы' };
+
+    const products = await this.getProducts();
+    const prodGive = products.find(p => p.id === giveProductId);
+    const prodGet = products.find(p => p.id === getProductId);
+
+    if (!prodGive) {
+      return { success: false, error: 'Товар "Отдаем" не найден' };
+    }
+    if (!prodGet) {
+      return { success: false, error: 'Товар "Получаем" не найден' };
+    }
+    if (prodGive.stock < giveQty) {
+      return { success: false, error: `Недостаточно товара на складе для отдачи. Доступно: ${prodGive.stock} шт.` };
+    }
+
+    // Modify stock counts
+    prodGive.stock -= giveQty;
+    prodGet.stock += getQty;
+
+    const resGive = await this.saveProduct(prodGive);
+    const resGet = await this.saveProduct(prodGet);
+
+    if (!resGive || !resGet) {
+      return { success: false, error: 'Не удалось обновить остатки товаров' };
+    }
+
+    // Create exchange log
+    const exchangeTrans = {
+      product_id: null,
+      type: 'sale',
+      quantity: 1,
+      amount: 0,
+      payment_method: 'card',
+      customer_name: 'EXCHANGE_JSON:' + JSON.stringify({
+        give_id: giveProductId,
+        give_qty: giveQty,
+        get_id: getProductId,
+        get_qty: getQty,
+        details: `Обмен: Отдали ${prodGive.size} x${giveQty} -> Получили ${prodGet.size} x${getQty}`
+      }),
+      timestamp: new Date().toISOString()
+    };
+
+    if (this.isCloud()) {
+      try {
+        const transData = {
+          ...exchangeTrans,
+          user_id: this.currentUser.id
+        };
+        const { error } = await this.supabase
+          .from('transactions')
+          .insert(transData);
+        if (error) throw error;
+      } catch (e) {
+        console.error('Supabase exchange log failed', e);
+      }
+    } else {
+      const db = await this.getLocalDb();
+      if (!db.transactions[this.currentUser.id]) db.transactions[this.currentUser.id] = [];
+      exchangeTrans.id = 'trans_' + Math.random().toString(36).substr(2, 9);
+      db.transactions[this.currentUser.id].push(exchangeTrans);
+      await this.saveLocalDb(db);
+    }
+
+    return { success: true, message: 'Обмен успешно завершен!' };
+  }
+
+  async clearMonthlyTransactions() {
+    if (!this.currentUser) return false;
+
+    if (this.isCloud()) {
+      try {
+        const { error } = await this.supabase
+          .from('transactions')
+          .delete()
+          .eq('user_id', this.currentUser.id);
+        if (error) throw error;
+        return true;
+      } catch (e) {
+        console.error('Supabase clearMonthlyTransactions failed', e);
+        return false;
+      }
+    }
+
+    // Local Storage
+    const db = await this.getLocalDb();
+    db.transactions[this.currentUser.id] = [];
     await this.saveLocalDb(db);
     return true;
   }
@@ -770,6 +944,32 @@ class DatabaseManager {
       return customer;
     }
     return null;
+  }
+
+  async deleteCustomer(customerId) {
+    if (!this.currentUser) return false;
+
+    if (this.isCloud()) {
+      try {
+        const { error } = await this.supabase
+          .from('customers')
+          .delete()
+          .eq('id', customerId);
+        if (error) throw error;
+        return true;
+      } catch (e) {
+        console.error('Supabase deleteCustomer failed', e);
+        return false;
+      }
+    }
+
+    // Local Storage
+    const db = await this.getLocalDb();
+    const localCustomers = db.customers[this.currentUser.id] || [];
+    const lengthBefore = localCustomers.length;
+    db.customers[this.currentUser.id] = localCustomers.filter(c => c.id !== customerId);
+    await this.saveLocalDb(db);
+    return db.customers[this.currentUser.id].length < lengthBefore;
   }
 
   // Sync Local Storage data to Cloud (Supabase)

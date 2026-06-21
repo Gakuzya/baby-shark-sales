@@ -181,7 +181,7 @@ class ChatController {
     this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
   }
 
-  handleSendMessage() {
+  async handleSendMessage() {
     const text = this.chatInput.value.trim();
     if (!text) return;
 
@@ -192,12 +192,40 @@ class ChatController {
     // 2. Add Typing Indicator
     const typingWrapper = this.showTypingIndicator();
 
-    // 3. Simulated Delay for AI response
-    setTimeout(() => {
+    // 3. Prepare payload for the server
+    const apiMessages = this.messages
+      .filter(m => m.sender !== 'system')
+      .map(m => ({
+        role: m.sender === 'user' ? 'user' : 'assistant',
+        content: m.text
+      }));
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ messages: apiMessages })
+      });
+
       typingWrapper.remove();
+
+      if (response.ok) {
+        const data = await response.json();
+        this.addMessage('ai', data.response);
+      } else {
+        // Fallback to local rule-based assistant
+        console.warn('AI Assistant API returned non-OK status, falling back to local database.');
+        const aiResponse = this.ai.getResponse(text);
+        this.addMessage('ai', aiResponse);
+      }
+    } catch (e) {
+      typingWrapper.remove();
+      console.warn('AI Assistant communication failed, falling back to local database.', e);
       const aiResponse = this.ai.getResponse(text);
       this.addMessage('ai', aiResponse);
-    }, 800 + Math.random() * 600);
+    }
   }
 
   showTypingIndicator() {

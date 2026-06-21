@@ -9,6 +9,8 @@ const state = {
   activeTab: 'dashboard', // dashboard, stock, customers, settings
   activeModal: null, // 'purchase', 'sale', 'product'
   selectedProduct: null,
+  activeStockTab: 'classic', // 'classic' | 'premium' | 'chemistry'
+  isEditStockMode: false,
   // Helper state for forms
   formQty: 1,
   formPaymentMethod: 'card',
@@ -311,6 +313,27 @@ function initApp() {
   if (window.chatController) {
     window.chatController.init();
   }
+
+  // Exchange Form
+  const exchangeForm = document.getElementById('exchange-form');
+  if (exchangeForm) {
+    exchangeForm.addEventListener('submit', handleExchangeSubmit);
+  }
+
+  // Close Month Button
+  const closeMonthBtn = document.getElementById('close-month-btn');
+  if (closeMonthBtn) {
+    closeMonthBtn.onclick = handleCloseMonth;
+  }
+  
+  const closeMonthModalClose = document.getElementById('close-month-modal-close');
+  if (closeMonthModalClose) {
+    closeMonthModalClose.onclick = () => {
+      const modal = document.getElementById('close-month-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+  }
 }
 
 // Switching tab sections
@@ -346,6 +369,8 @@ function switchTab(tabName) {
     renderStock();
   } else if (tabName === 'customers') {
     renderCustomers();
+  } else if (tabName === 'exchange') {
+    renderExchangePage();
   } else if (tabName === 'admin') {
     renderAdminPanel();
   }
@@ -435,19 +460,22 @@ function showAppScreen() {
 
 // 1. DASHBOARD
 function renderDashboard() {
+  // Filter out barter/exchange transactions from general finances
+  const nonExchangeTransactions = state.transactions.filter(t => !(t.customer_name && t.customer_name.startsWith('EXCHANGE_JSON:')));
+
   // Sum purchases
-  const purchasesTotal = state.transactions
+  const purchasesTotal = nonExchangeTransactions
     .filter(t => t.type === 'purchase')
     .reduce((sum, t) => sum + parseFloat(t.amount), 0);
 
   // Sum sales (only normal product sales)
-  const salesTotal = state.transactions
+  const salesTotal = nonExchangeTransactions
     .filter(t => t.type === 'sale' && t.product_id)
     .reduce((sum, t) => sum + parseFloat(t.amount), 0);
 
   // Profit calculation (Sale Amount - COGS, only normal product sales)
   let profitTotal = 0;
-  state.transactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
+  nonExchangeTransactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
     const prod = state.products.find(p => p.id === t.product_id);
     const purchaseCost = prod ? parseFloat(prod.purchase_price) : 0;
     const saleCost = parseFloat(t.amount) - (purchaseCost * t.quantity);
@@ -455,11 +483,11 @@ function renderDashboard() {
   });
 
   // Cash registers (by payment method, includes debt payments)
-  const cashSales = state.transactions
+  const cashSales = nonExchangeTransactions
     .filter(t => t.type === 'sale' && t.payment_method === 'cash')
     .reduce((sum, t) => sum + parseFloat(t.amount), 0);
 
-  const cardSales = state.transactions
+  const cardSales = nonExchangeTransactions
     .filter(t => t.type === 'sale' && t.payment_method === 'card')
     .reduce((sum, t) => sum + parseFloat(t.amount), 0);
 
@@ -497,50 +525,80 @@ function renderDashboard() {
       </div>`;
   } else {
     recentTrans.forEach(t => {
-      const prod = state.products.find(p => p.id === t.product_id);
-      const prodName = prod ? prod.size : (t.product_id ? 'Удаленный товар' : `Погашение долга: ${t.customer_name}`);
+      const isExchange = t.customer_name && t.customer_name.startsWith('EXCHANGE_JSON:');
+      let prodName = '';
+      let isRepayment = false;
+      
+      if (isExchange) {
+        try {
+          const data = JSON.parse(t.customer_name.substring(14));
+          prodName = data.details;
+        } catch (e) {
+          prodName = 'Обмен товара';
+        }
+      } else {
+        const prod = state.products.find(p => p.id === t.product_id);
+        prodName = prod ? prod.size : (t.product_id ? 'Удаленный товар' : `Погашение долга: ${t.customer_name}`);
+        isRepayment = !t.product_id && t.type === 'sale';
+      }
       
       const itemEl = document.createElement('div');
       itemEl.className = 'flex justify-between items-center bg-white p-3.5 rounded-2xl border border-slate-100 shadow-sm hover:border-sky-100 transition-colors animate-slide-up';
       
       const isSale = t.type === 'sale';
-      const isRepayment = !t.product_id && isSale;
-      const typeBadge = isRepayment
+      
+      const typeBadge = isExchange
+        ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">Обмен</span>`
+        : isRepayment
         ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-50 text-purple-600 dark:bg-purple-950/40 dark:text-purple-400">Оплата</span>`
         : isSale 
         ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-600">Продажа</span>`
         : `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-600">Закуп</span>`;
 
-      const payMethodText = isSale 
+      const payMethodText = (isSale && !isExchange)
         ? `(${t.payment_method === 'cash' ? 'Нал' : t.payment_method === 'card' ? 'Карта' : 'В долг'})`
         : '';
         
       const time = new Date(t.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+      let iconSvg = '';
+      let iconBg = '';
+      if (isExchange) {
+        iconSvg = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>`;
+        iconBg = 'bg-amber-50 text-amber-500 dark:bg-amber-950/40 dark:text-amber-400';
+      } else if (isRepayment) {
+        iconSvg = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+        iconBg = 'bg-purple-50 text-purple-500 dark:bg-purple-950/40 dark:text-purple-400';
+      } else if (isSale) {
+        iconSvg = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>`;
+        iconBg = 'bg-emerald-50 text-emerald-500';
+      } else {
+        iconSvg = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 13l-7 7-7-7m14-6l-7 7-7-7"></path></svg>`;
+        iconBg = 'bg-sky-50 text-sky-500';
+      }
+
+      const qtyText = isExchange ? '' : `<span>•</span> <span>${t.quantity} шт.</span> <span>•</span>`;
+      const amountColor = isExchange ? 'text-amber-600' : isSale ? 'text-emerald-600' : 'text-sky-600';
+      const amountText = isExchange ? '—' : `${isSale ? '+' : '-'}${formatMoney(t.amount)}`;
+
       itemEl.innerHTML = `
         <div class="flex items-center space-x-3">
-          <div class="p-2 rounded-xl ${isRepayment ? 'bg-purple-50 text-purple-500 dark:bg-purple-950/40 dark:text-purple-400' : isSale ? 'bg-emerald-50 text-emerald-500' : 'bg-sky-50 text-sky-500'}">
-            ${isRepayment
-              ? `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`
-              : isSale 
-              ? `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>` 
-              : `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 13l-7 7-7-7m14-6l-7 7-7-7"></path></svg>`}
+          <div class="p-2 rounded-xl ${iconBg}">
+            ${iconSvg}
           </div>
           <div>
             <div class="font-semibold text-slate-800 text-sm md:text-base">${prodName}</div>
             <div class="text-xs text-slate-400 flex items-center space-x-1">
               <span>${time}</span>
-              <span>•</span>
-              <span>${t.quantity} шт.</span>
-              <span>•</span>
+              ${qtyText}
               ${typeBadge}
               <span>${payMethodText}</span>
             </div>
           </div>
         </div>
         <div class="flex items-center space-x-2">
-          <span class="font-bold text-sm md:text-base ${isSale ? 'text-emerald-600' : 'text-sky-600'}">
-            ${isSale ? '+' : '-'}${formatMoney(t.amount)}
+          <span class="font-bold text-sm md:text-base ${amountColor}">
+            ${amountText}
           </span>
           <button onclick="handleUndoTransaction('${t.id}')" class="p-2 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all" title="Удалить запись">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -555,7 +613,7 @@ function renderDashboard() {
   document.getElementById('generate-report-btn').onclick = generateShiftReport;
 }
 
-// 2. WAREHOUSE / PRODUCTS
+// 2. WAREHOUSE / PRODUCTS — with category tabs
 function renderStock() {
   const stockGrid = document.getElementById('products-grid');
   stockGrid.innerHTML = '';
@@ -566,79 +624,231 @@ function renderStock() {
         <svg class="w-12 h-12 mx-auto text-slate-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
         <p class="text-slate-500 font-medium">Ваш склад пуст. Добавьте первый размер!</p>
         <button onclick="openProductModal()" class="mt-4 px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl shadow-sm text-sm font-semibold transition-all">
-          + Добавить подгузники
+          + Добавить товар
         </button>
       </div>`;
     return;
   }
 
-  state.products.forEach(p => {
-    const card = document.createElement('div');
-    const isLowStock = p.stock < 3;
-    
-    card.className = `bg-white rounded-3xl border p-5 shadow-sm transition-all duration-200 flex flex-col justify-between hover:shadow-md ${
-      isLowStock ? 'low-stock-alert' : 'border-slate-100'
-    } animate-slide-up`;
+  // ===== CATEGORY TABS =====
+  // Map product category field -> tab id
+  const tabConfig = [
+    { id: 'classic',   label: '🍼 Классика',       cats: ['classic-diapers', 'classic-pants'] },
+    { id: 'premium',   label: '⭐ Премиум',         cats: ['premium-diapers', 'premium-pants'] },
+    { id: 'chemistry', label: '🧴 Химия',            cats: ['chemistry'] }
+  ];
 
-      const isOutOfStock = p.stock <= 0;
-      const saleBtn = isOutOfStock
-        ? `<button disabled class="py-3 px-4 bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed font-bold rounded-2xl text-sm flex items-center justify-center space-x-1.5">
-            <span>💸 Нет на складе</span>
-           </button>`
-        : `<button onclick="openTransactionModal('${p.id}', 'sale')" class="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-sm transition-all shadow-sm flex items-center justify-center space-x-1.5 active:scale-95">
-            <span>💸 $ Продать</span>
-           </button>`;
+  // Determine active tab — check if stored tab has products
+  const tab = state.activeStockTab || 'classic';
 
-      card.innerHTML = `
-      <div>
-        <div class="flex justify-between items-start mb-3">
-          <h3 class="font-extrabold text-slate-800 text-lg md:text-xl font-brand">${p.size}</h3>
-          <div class="flex space-x-1">
-            <button onclick="openProductModal('${p.id}')" class="p-2 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-all">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
-            </button>
-            <button onclick="handleDeleteProduct('${p.id}')" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-            </button>
-          </div>
-        </div>
+  // Build tab navigation HTML
+  const tabNavHtml = tabConfig.map(t => `
+    <button data-stock-tab="${t.id}"
+      class="stock-tab-btn px-4 py-2.5 rounded-2xl text-sm font-bold transition-all ${
+        t.id === tab
+          ? 'bg-sky-600 text-white shadow-md'
+          : 'bg-white text-slate-500 hover:bg-sky-50 hover:text-sky-700 border border-slate-200'
+      }">${t.label}</button>
+  `).join('');
 
-        <div class="grid grid-cols-2 gap-2 mb-4">
-          <div class="bg-slate-50 p-2.5 rounded-2xl text-center">
-            <span class="text-[10px] text-slate-400 uppercase tracking-wide">Закуп</span>
-            <div class="font-bold text-slate-700 text-sm md:text-base">${formatMoney(p.purchase_price)}</div>
-          </div>
-          <div class="bg-sky-50 p-2.5 rounded-2xl text-center">
-            <span class="text-[10px] text-sky-500 uppercase tracking-wide">Продажа</span>
-            <div class="font-bold text-sky-700 text-sm md:text-base">${formatMoney(p.selling_price)}</div>
-          </div>
-        </div>
+  // Edit stock toggle button
+  const editStockBtnHtml = `
+    <button id="toggle-edit-stock-btn"
+      class="ml-auto px-4 py-2.5 rounded-2xl text-xs font-bold transition-all ${
+        state.isEditStockMode
+          ? 'bg-emerald-600 text-white shadow'
+          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
+      }">
+      ${state.isEditStockMode ? '✅ Завершить' : '✏️ Редактировать остатки'}
+    </button>`;
 
-        <div class="flex items-center justify-between mb-4 bg-slate-50 rounded-2xl px-4 py-3">
-          <span class="text-sm font-semibold text-slate-500">Остаток:</span>
-          <div class="flex items-center space-x-2">
-            <span class="text-lg font-extrabold ${isLowStock ? 'text-rose-600 font-brand animate-pulse' : 'text-slate-800'}">
-              ${p.stock} пачек
-            </span>
-            ${isLowStock 
-              ? `<span class="bg-rose-100 text-rose-700 text-[10px] px-2 py-0.5 rounded-full font-bold animate-pulse">Мало!</span>`
-              : ''}
-          </div>
-        </div>
+  // Put header above grid
+  const headerEl = document.createElement('div');
+  headerEl.className = 'col-span-full space-y-3 mb-1';
+  headerEl.innerHTML = `
+    <div class="flex flex-wrap items-center gap-2">
+      ${tabNavHtml}
+      ${editStockBtnHtml}
+    </div>`;
+  stockGrid.appendChild(headerEl);
 
-        ${p.notes ? `<p class="text-xs text-slate-400 mb-4 bg-slate-50 p-2.5 rounded-xl border border-slate-100">${p.notes}</p>` : ''}
-      </div>
-
-      <div class="grid grid-cols-2 gap-3 mt-2">
-        <button onclick="openTransactionModal('${p.id}', 'purchase')" class="py-3 px-4 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-2xl text-sm transition-all border border-sky-100 flex items-center justify-center space-x-1.5 active:scale-95">
-          <span>📦 + Закуп</span>
-        </button>
-        ${saleBtn}
-      </div>
-    `;
-
-    stockGrid.appendChild(card);
+  // Bind tab buttons
+  headerEl.querySelectorAll('.stock-tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      state.activeStockTab = btn.getAttribute('data-stock-tab');
+      renderStock();
+    };
   });
+
+  // Bind Edit Stock toggle
+  document.getElementById('toggle-edit-stock-btn').onclick = () => {
+    state.isEditStockMode = !state.isEditStockMode;
+    renderStock();
+  };
+
+  // Filter products for active tab
+  const activeCats = tabConfig.find(t => t.id === tab)?.cats || [];
+
+  // For diaper tabs, show sub-groups
+  const groupNames = {
+    'classic-diapers': '📦 Подгузники',
+    'classic-pants':   '👖 Трусики',
+    'premium-diapers': '📦 Подгузники Premium',
+    'premium-pants':   '👖 Трусики Premium',
+    'chemistry':       ''
+  };
+
+  // Render each category group for current tab
+  activeCats.forEach(cat => {
+    const catProducts = state.products.filter(p =>
+      (p.category === cat) ||
+      // Fallback: classify by name for older records without category field
+      (!p.category && classifyProductByName(p.size) === cat)
+    );
+    if (catProducts.length === 0) return;
+
+    if (groupNames[cat]) {
+      const groupHeader = document.createElement('div');
+      groupHeader.className = 'col-span-full';
+      groupHeader.innerHTML = `
+        <h4 class="font-extrabold text-slate-600 text-sm uppercase tracking-widest border-b border-slate-100 pb-2 mt-2">
+          ${groupNames[cat]}
+        </h4>`;
+      stockGrid.appendChild(groupHeader);
+    }
+
+    catProducts.forEach(p => {
+      const card = document.createElement('div');
+      const isLowStock = p.stock < 3;
+
+      // In edit-stock mode, show quantity input instead of action buttons
+      if (state.isEditStockMode) {
+        card.className = 'bg-white rounded-3xl border border-sky-200 p-4 shadow-sm transition-all flex flex-col justify-between animate-slide-up';
+        card.innerHTML = `
+          <div>
+            <div class="flex justify-between items-start mb-2">
+              <h3 class="font-extrabold text-slate-800 text-base font-brand leading-tight">${p.size.replace(/^[^|]+\| /, '')}</h3>
+              <span class="text-xs text-sky-600 bg-sky-50 px-2 py-1 rounded-xl font-bold">${formatMoney(p.selling_price)}</span>
+            </div>
+            <p class="text-[10px] text-slate-400 mb-3">${p.notes || ''}</p>
+            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Остаток (пачек)</label>
+            <div class="flex items-center space-x-2">
+              <button type="button" onclick="adjustEditStock('${p.id}', -1)" class="w-10 h-10 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold text-slate-700 flex items-center justify-center active:scale-95">−</button>
+              <input type="number" id="edit-stock-${p.id}" value="${p.stock}" min="0" class="flex-1 text-center h-10 rounded-xl bg-sky-50 border border-sky-200 focus:outline-none focus:border-sky-500 font-bold text-lg text-sky-800">
+              <button type="button" onclick="adjustEditStock('${p.id}', 1)" class="w-10 h-10 bg-sky-100 hover:bg-sky-200 rounded-xl font-bold text-sky-700 flex items-center justify-center active:scale-95">+</button>
+            </div>
+          </div>
+          <button onclick="saveEditStock('${p.id}')" class="mt-3 w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-sm transition-all active:scale-95">💾 Сохранить</button>
+        `;
+      } else {
+        card.className = `bg-white rounded-3xl border p-5 shadow-sm transition-all duration-200 flex flex-col justify-between hover:shadow-md ${
+          isLowStock ? 'low-stock-alert' : 'border-slate-100'
+        } animate-slide-up`;
+
+        const isOutOfStock = p.stock <= 0;
+        const saleBtn = isOutOfStock
+          ? `<button disabled class="py-3 px-4 bg-slate-300 dark:bg-slate-700 text-slate-400 dark:text-slate-500 cursor-not-allowed font-bold rounded-2xl text-sm flex items-center justify-center space-x-1.5">
+              <span>💸 Нет на складе</span>
+             </button>`
+          : `<button onclick="openTransactionModal('${p.id}', 'sale')" class="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-sm transition-all shadow-sm flex items-center justify-center space-x-1.5 active:scale-95">
+              <span>💸 Продать</span>
+             </button>`;
+
+        // Short name (remove category prefix for display)
+        const displayName = p.size.includes(' | ') ? p.size.split(' | ')[1] : p.size;
+
+        card.innerHTML = `
+        <div>
+          <div class="flex justify-between items-start mb-3">
+            <h3 class="font-extrabold text-slate-800 text-lg md:text-xl font-brand">${displayName}</h3>
+            <div class="flex space-x-1">
+              <button onclick="openProductModal('${p.id}')" class="p-2 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+              </button>
+              <button onclick="handleDeleteProduct('${p.id}')" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 mb-4">
+            <div class="bg-slate-50 p-2.5 rounded-2xl text-center">
+              <span class="text-[10px] text-slate-400 uppercase tracking-wide">Закуп</span>
+              <div class="font-bold text-slate-700 text-sm md:text-base">${formatMoney(p.purchase_price)}</div>
+            </div>
+            <div class="bg-sky-50 p-2.5 rounded-2xl text-center">
+              <span class="text-[10px] text-sky-500 uppercase tracking-wide">Продажа</span>
+              <div class="font-bold text-sky-700 text-sm md:text-base">${formatMoney(p.selling_price)}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between mb-4 bg-slate-50 rounded-2xl px-4 py-3">
+            <span class="text-sm font-semibold text-slate-500">Остаток:</span>
+            <div class="flex items-center space-x-2">
+              <span class="text-lg font-extrabold ${isLowStock ? 'text-rose-600 font-brand animate-pulse' : 'text-slate-800'}">
+                ${p.stock} пачек
+              </span>
+              ${isLowStock
+                ? `<span class="bg-rose-100 text-rose-700 text-[10px] px-2 py-0.5 rounded-full font-bold animate-pulse">Мало!</span>`
+                : ''}
+            </div>
+          </div>
+
+          ${p.notes ? `<p class="text-xs text-slate-400 mb-4 bg-slate-50 p-2.5 rounded-xl border border-slate-100">${p.notes}</p>` : ''}
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mt-2">
+          <button onclick="openTransactionModal('${p.id}', 'purchase')" class="py-3 px-4 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-2xl text-sm transition-all border border-sky-100 flex items-center justify-center space-x-1.5 active:scale-95">
+            <span>📦 + Закуп</span>
+          </button>
+          ${saleBtn}
+        </div>
+        `;
+      }
+
+      stockGrid.appendChild(card);
+    });
+  });
+}
+
+// Helper: classify product by name (fallback for records without category field)
+function classifyProductByName(name) {
+  const n = name.toLowerCase();
+  if (n.includes('классика') && n.includes('трусик')) return 'classic-pants';
+  if (n.includes('классика')) return 'classic-diapers';
+  if (n.includes('премиум') && n.includes('трусик')) return 'premium-pants';
+  if (n.includes('премиум')) return 'premium-diapers';
+  if (n.includes('пенка') || n.includes('гель') || n.includes('шампунь') || n.includes('капсул') || n.includes('паста') || n.includes('посуд')) return 'chemistry';
+  return 'classic-diapers'; // fallback
+}
+
+// Edit-Stock mode helpers (do NOT affect financial counters)
+function adjustEditStock(productId, delta) {
+  const input = document.getElementById(`edit-stock-${productId}`);
+  if (!input) return;
+  const current = parseInt(input.value) || 0;
+  input.value = Math.max(0, current + delta);
+}
+
+async function saveEditStock(productId) {
+  const input = document.getElementById(`edit-stock-${productId}`);
+  if (!input) return;
+  const newStock = parseInt(input.value) || 0;
+
+  showLoader(true);
+  const ok = await window.db.updateStockOnly(productId, newStock);
+  showLoader(false);
+
+  if (ok) {
+    showNotification('Остаток обновлен (без влияния на кассу)', 'success');
+    // Update local state immediately for reactivity
+    const prod = state.products.find(p => p.id === productId);
+    if (prod) prod.stock = newStock;
+    renderStock();
+    renderDashboard();
+  } else {
+    showNotification('Не удалось сохранить остаток', 'error');
+  }
 }
 
 // 3. CUSTOMERS
@@ -1396,25 +1606,7 @@ async function handleDeleteCustomer(id, name) {
   if (!confirmDelete) return;
 
   showLoader(true);
-  let success = false;
-  if (window.db.isCloud()) {
-    try {
-      const { error } = await window.db.supabase
-        .from('customers')
-        .delete()
-        .eq('id', id);
-      success = !error;
-    } catch (e) {
-      console.error('Supabase customer delete failed', e);
-    }
-  } else {
-    const key = `baby_shark_user_${state.currentUser.id}_customers`;
-    let customers = JSON.parse(localStorage.getItem(key) || '[]');
-    const lenBefore = customers.length;
-    customers = customers.filter(c => c.id !== id);
-    localStorage.setItem(key, JSON.stringify(customers));
-    success = customers.length < lenBefore;
-  }
+  const success = await window.db.deleteCustomer(id);
   showLoader(false);
 
   if (success) {
@@ -1832,3 +2024,187 @@ async function handleGenerateSellerCode() {
     showNotification(res.error || 'Не удалось сгенерировать код', 'error');
   }
 }
+
+// ================= EXCHANGE & CLOSE MONTH FUNCTIONS =================
+
+async function renderExchangePage() {
+  const giveSelect = document.getElementById('exchange-give-product');
+  const getSelect = document.getElementById('exchange-get-product');
+  if (!giveSelect || !getSelect) return;
+
+  showLoader(true);
+  state.products = await window.db.getProducts();
+  showLoader(false);
+
+  giveSelect.innerHTML = '<option value="">-- Выберите товар --</option>';
+  getSelect.innerHTML = '<option value="">-- Выберите товар --</option>';
+
+  state.products.forEach(p => {
+    const optionText = `${p.size} (Остаток: ${p.stock} шт.)`;
+    const optGive = document.createElement('option');
+    optGive.value = p.id;
+    optGive.innerText = optionText;
+    giveSelect.appendChild(optGive);
+
+    const optGet = document.createElement('option');
+    optGet.value = p.id;
+    optGet.innerText = p.size;
+    getSelect.appendChild(optGet);
+  });
+}
+
+async function handleExchangeSubmit(e) {
+  e.preventDefault();
+  if (state.isSubmitting) return;
+  state.isSubmitting = true;
+  setTimeout(() => { state.isSubmitting = false; }, 1000);
+
+  const giveProductId = document.getElementById('exchange-give-product').value;
+  const giveQty = parseInt(document.getElementById('exchange-give-qty').value);
+  const getProductId = document.getElementById('exchange-get-product').value;
+  const getQty = parseInt(document.getElementById('exchange-get-qty').value);
+
+  if (!giveProductId || !getProductId) {
+    showNotification('Выберите оба товара для обмена', 'warning');
+    return;
+  }
+
+  if (giveProductId === getProductId) {
+    showNotification('Товары для обмена должны быть разными!', 'warning');
+    return;
+  }
+
+  if (giveQty <= 0 || getQty <= 0) {
+    showNotification('Количество должно быть больше нуля', 'warning');
+    return;
+  }
+
+  showLoader(true);
+  const res = await window.db.exchangeProducts(giveProductId, giveQty, getProductId, getQty);
+  showLoader(false);
+
+  if (res.success) {
+    showNotification(res.message || 'Обмен успешно выполнен!', 'success');
+    document.getElementById('exchange-form').reset();
+    switchTab('dashboard');
+    fetchAndRenderAll();
+  } else {
+    showNotification(res.error || 'Ошибка при выполнении обмена', 'error');
+  }
+}
+
+async function handleCloseMonth() {
+  const proceed = await showConfirm(
+    'Завершить месяц?',
+    'Вы действительно хотите завершить текущий месяц? Все финансовые показатели кассы будут обнулены, история операций очищена. Остатки на складе и долги сохранятся без изменений.'
+  );
+  if (!proceed) return;
+
+  const timeString = new Date().toLocaleString('ru-RU');
+  
+  // Calculate statistics for the monthly report
+  const purchasesTotal = state.transactions
+    .filter(t => t.type === 'purchase')
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  const salesTotal = state.transactions
+    .filter(t => t.type === 'sale' && t.product_id)
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  const salesSummary = {};
+  state.transactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
+    const prod = state.products.find(p => p.id === t.product_id);
+    const name = prod ? prod.size : 'Удаленный товар';
+    salesSummary[name] = (salesSummary[name] || 0) + t.quantity;
+  });
+
+  let profitTotal = 0;
+  state.transactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
+    const prod = state.products.find(p => p.id === t.product_id);
+    const cost = prod ? parseFloat(prod.purchase_price) : 0;
+    profitTotal += parseFloat(t.amount) - (cost * t.quantity);
+  });
+
+  const cashSales = state.transactions
+    .filter(t => t.type === 'sale' && t.payment_method === 'cash')
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  const cardSales = state.transactions
+    .filter(t => t.type === 'sale' && t.payment_method === 'card')
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  const totalOutstandingDebt = state.customers
+    .reduce((sum, c) => sum + (parseFloat(c.debt_amount) || 0), 0);
+
+  let reportText = `📊 *Итоговый отчет за месяц - "Baby Shark"* 🍼\n`;
+  reportText += `📅 _Закрытие периода: ${timeString}_\n`;
+  reportText += `--------------------------------------\n\n`;
+  
+  reportText += `📦 *Продано товаров за месяц:*\n`;
+  let totalPacks = 0;
+  for (const [prodName, qty] of Object.entries(salesSummary)) {
+    reportText += `• ${prodName}: *${qty} шт.*\n`;
+    totalPacks += qty;
+  }
+  
+  if (totalPacks === 0) {
+    reportText += `• _Нет продаж за месяц_\n`;
+  }
+  
+  reportText += `\n💵 *Финансовые итоги:*\n`;
+  reportText += `  • Выручка наличные: *${formatMoney(cashSales)}*\n`;
+  reportText += `  • Выручка карты: *${formatMoney(cardSales)}*\n`;
+  reportText += `  • Закуплено товара: *${formatMoney(purchasesTotal)}*\n`;
+  reportText += `  • Текущие активные долги: *${formatMoney(totalOutstandingDebt)}*\n\n`;
+  
+  reportText += `💰 *Итого Выручка:* *${formatMoney(salesTotal)}*\n`;
+  reportText += `📈 *Итого Чистая прибыль:* *${formatMoney(profitTotal)}*\n\n`;
+  reportText += `--------------------------------------\n`;
+  reportText += `🦈 _Baby Shark Sales Tracker_`;
+
+  const modal = document.getElementById('close-month-modal');
+  const textarea = document.getElementById('close-month-text-area');
+  
+  textarea.value = reportText;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+
+  showLoader(true);
+  const cleared = await window.db.clearMonthlyTransactions();
+  showLoader(false);
+
+  if (cleared) {
+    showNotification('Финансовый период закрыт, показатели кассы обнулены.', 'success');
+    fetchAndRenderAll();
+  } else {
+    showNotification('Не удалось сбросить транзакции в базе данных', 'error');
+  }
+
+  document.getElementById('copy-month-report-btn').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(reportText);
+      showNotification('Месячный отчет скопирован в буфер обмена!', 'success');
+    } catch (err) {
+      textarea.select();
+      document.execCommand('copy');
+      showNotification('Месячный отчет скопирован!', 'success');
+    }
+  };
+}
+
+// ===============================================================
+// CRITICAL FIX: Export all functions used in inline onclick=""
+// attributes inside dynamically generated innerHTML to window.
+// Without this, the browser cannot resolve them and buttons fail.
+// This fixes the debtor pay/delete bug and all similar issues.
+// ===============================================================
+window.openProductModal       = openProductModal;
+window.openTransactionModal   = openTransactionModal;
+window.handleDeleteProduct    = handleDeleteProduct;
+window.handleUndoTransaction  = handleUndoTransaction;
+window.handlePayDebt          = handlePayDebt;
+window.openCustomerModal      = openCustomerModal;
+window.closeModal             = closeModal;
+// Edit-stock mode helpers
+window.adjustEditStock        = adjustEditStock;
+window.saveEditStock          = saveEditStock;

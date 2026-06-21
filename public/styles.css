@@ -296,3 +296,20 @@ h1, h2, h3, h4, h5, h6, .font-brand {
     bottom: 5rem !important;
   }
 }
+
+/* Mobile layout height stabilization and container scroll lock */
+html, body {
+  min-height: 100dvh;
+  height: 100dvh;
+  overscroll-behavior: none;
+}
+
+#chat-messages, 
+#seller-settings-form,
+#transaction-form,
+#product-form,
+#customer-form,
+#pay-debt-form {
+  overscroll-behavior: none;
+  overflow-y: auto;
+}

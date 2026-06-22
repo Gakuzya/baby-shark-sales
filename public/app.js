@@ -1786,15 +1786,10 @@ async function saveSellerSettings(e) {
   // Credential updates
   const newEmail = document.getElementById('settings-new-email').value.trim();
   const newPassword = document.getElementById('settings-new-password').value;
-  const currentPassword = document.getElementById('settings-current-password').value;
 
   if (newEmail || newPassword) {
-    if (!currentPassword) {
-      showNotification('Введите текущий пароль для изменения email/пароля!', 'warning');
-      return;
-    }
     showLoader(true);
-    const updateRes = await window.db.updateAccountDetails(newEmail, newPassword, currentPassword);
+    const updateRes = await window.db.updateAccountDetails(newEmail, newPassword);
     showLoader(false);
     
     if (!updateRes.success) {
@@ -1805,7 +1800,6 @@ async function saveSellerSettings(e) {
       // Reset input fields
       document.getElementById('settings-new-email').value = '';
       document.getElementById('settings-new-password').value = '';
-      document.getElementById('settings-current-password').value = '';
     }
   }
 

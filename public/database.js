@@ -1531,19 +1531,7 @@ class DatabaseManager {
 
     if (this.isCloud()) {
       try {
-        // 1. Re-authenticate to verify current password
-        const { error: authErr } = await this.supabase.auth.signInWithPassword({
-          email: this.currentUser.email,
-          password: currentPassword
-        });
-        if (authErr) {
-          const errMsg = authErr.message === 'Invalid login credentials' 
-            ? 'Неверный текущий пароль для подтверждения изменений' 
-            : authErr.message;
-          return { success: false, error: errMsg };
-        }
-
-        // 2. Perform updates
+        // Perform updates directly
         if (emailToChange && emailToChange !== this.currentUser.email) {
           const { error: emailErr } = await this.supabase.auth.updateUser({ email: emailToChange });
           if (emailErr) throw emailErr;
@@ -1570,11 +1558,6 @@ class DatabaseManager {
     const accounts = db.accounts || [];
     const idx = accounts.findIndex(a => a.id === this.currentUser.id);
     if (idx === -1) return { success: false, error: 'Пользователь не найден' };
-
-    const currentHash = await hashPassword(currentPassword);
-    if (accounts[idx].passwordHash !== currentHash) {
-      return { success: false, error: 'Неверный текущий пароль для подтверждения изменений' };
-    }
 
     if (emailToChange && emailToChange !== this.currentUser.email) {
       const emailExists = accounts.some((a, i) => i !== idx && a.email === emailToChange);

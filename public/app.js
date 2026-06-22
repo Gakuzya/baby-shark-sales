@@ -1983,7 +1983,7 @@ async function renderAdminPanel() {
   if (codes.length === 0) {
     codesList.innerHTML = `
       <tr>
-        <td colspan="5" class="py-4 text-center text-slate-400 dark:text-slate-500">Коды еще не сгенерированы. Нажмите "+ Сгенерировать код" вверху.</td>
+        <td colspan="6" class="py-4 text-center text-slate-400 dark:text-slate-500">Коды еще не сгенерированы. Нажмите "+ Сгенерировать код" вверху.</td>
       </tr>`;
   } else {
     const accounts = JSON.parse(localStorage.getItem('baby_shark_accounts') || '[]');
@@ -2004,6 +2004,13 @@ async function renderAdminPanel() {
         ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400">Использован</span>`
         : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">Свободен</span>`;
 
+      const duration = c.duration_days || 30;
+      let durationText = '';
+      if (duration === 1) durationText = '1 сутки';
+      else if (duration === 2) durationText = '2 суток';
+      else if (duration === 3) durationText = '3 суток';
+      else durationText = `${duration} дней`;
+
       const dateCreated = new Date(c.created_at).toLocaleDateString([], { day: '2-digit', month: '2-digit', year: 'numeric' });
 
       const deleteAction = isUsed
@@ -2016,6 +2023,7 @@ async function renderAdminPanel() {
       tr.className = 'border-b border-slate-100 dark:border-slate-700';
       tr.innerHTML = `
         <td class="py-3.5 px-2 font-mono font-bold tracking-widest text-sm text-sky-600 dark:text-sky-400">${c.code}</td>
+        <td class="py-3.5 px-2 font-semibold text-slate-700 dark:text-slate-300 text-xs">${durationText}</td>
         <td class="py-3.5 px-2">${statusBadge}</td>
         <td class="py-3.5 px-2 font-medium text-slate-500 dark:text-slate-400 text-xs">${userEmail}</td>
         <td class="py-3.5 px-2 text-slate-400 text-xs">${dateCreated}</td>
@@ -2148,8 +2156,11 @@ async function handleDeleteCode(code) {
 window.handleDeleteCode = handleDeleteCode;
 
 async function handleGenerateSellerCode() {
+  const durationSelect = document.getElementById('admin-code-duration-select');
+  const durationDays = durationSelect ? parseInt(durationSelect.value) || 30 : 30;
+
   showLoader(true);
-  const res = await window.db.generateSellerCode();
+  const res = await window.db.generateSellerCode(durationDays);
   showLoader(false);
   if (res.success) {
     showNotification('Код доступа успешно сгенерирован!', 'success');

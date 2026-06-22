@@ -77,8 +77,10 @@ CREATE TABLE IF NOT EXISTS public.seller_codes (
     code TEXT PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
-    used_at TIMESTAMP WITH TIME ZONE
+    used_at TIMESTAMP WITH TIME ZONE,
+    duration_days INTEGER DEFAULT 30
 );
+
 
 -- Enable RLS for seller codes
 ALTER TABLE public.seller_codes ENABLE ROW LEVEL SECURITY;

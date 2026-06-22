@@ -1128,7 +1128,7 @@ class DatabaseManager {
     return c.trim().toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1');
   }
 
-  async generateSellerCode() {
+  async generateSellerCode(durationDays = 30) {
     if (!this.isAdmin()) return { success: false, error: 'Доступ запрещен' };
 
     // Use clean character set (exclude ambiguous O, 0, I, 1)
@@ -1142,11 +1142,11 @@ class DatabaseManager {
       try {
         const { data, error } = await this.supabase
           .from('seller_codes')
-          .insert({ code: code })
+          .insert({ code: code, duration_days: durationDays })
           .select();
         if (error) {
           if (error.code === '23505') {
-            return this.generateSellerCode();
+            return this.generateSellerCode(durationDays);
           }
           throw error;
         }
@@ -1161,14 +1161,15 @@ class DatabaseManager {
     const db = await this.getLocalDb();
     const codes = db.seller_codes || [];
     if (codes.some(c => c.code === code)) {
-      return this.generateSellerCode();
+      return this.generateSellerCode(durationDays);
     }
 
     const newCode = {
       code: code,
       user_id: null,
       created_at: new Date().toISOString(),
-      used_at: null
+      used_at: null,
+      duration_days: durationDays
     };
     codes.push(newCode);
     db.seller_codes = codes;
@@ -1230,10 +1231,16 @@ class DatabaseManager {
         
         if (updateErr) throw updateErr;
 
-        // Also update profiles
+        // Also update profiles with the code's specific duration
+        const durationDays = targetCode.duration_days || 30;
+        const subscriptionEnd = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+
         const { error: profileErr } = await this.supabase
           .from('profiles')
-          .update({ invite_code: targetCode.code })
+          .update({ 
+            invite_code: targetCode.code,
+            subscription_end: subscriptionEnd
+          })
           .eq('id', this.currentUser.id);
         
         if (profileErr) throw profileErr;
@@ -1259,6 +1266,7 @@ class DatabaseManager {
     }
 
     const actualCode = codes[idx].code;
+    const durationDays = codes[idx].duration_days || 30;
     codes[idx].user_id = this.currentUser.id;
     codes[idx].used_at = new Date().toISOString();
 
@@ -1266,6 +1274,7 @@ class DatabaseManager {
     const accIdx = accounts.findIndex(a => a.id === this.currentUser.id);
     if (accIdx !== -1) {
       accounts[accIdx].seller_code = actualCode;
+      accounts[accIdx].subscription_end = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
     }
 
     db.seller_codes = codes;
@@ -1716,7 +1725,7 @@ class DatabaseManager {
         // Release any seller codes tied to this user
         await this.supabase
           .from('seller_codes')
-          .update({ user_id: null })
+          .update({ user_id: null, used_at: null })
           .eq('user_id', userId);
         // Delete profile row
         const { error } = await this.supabase
@@ -1741,7 +1750,10 @@ class DatabaseManager {
     // Release seller code
     const codes = db.seller_codes || [];
     const codeIdx = codes.findIndex(c => c.user_id === userId);
-    if (codeIdx !== -1) codes[codeIdx].user_id = null;
+    if (codeIdx !== -1) {
+      codes[codeIdx].user_id = null;
+      codes[codeIdx].used_at = null;
+    }
     db.seller_codes = codes;
     db.accounts = accounts.filter(a => a.id !== userId);
     await this.saveLocalDb(db);

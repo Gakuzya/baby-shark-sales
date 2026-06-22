@@ -503,6 +503,12 @@
               </div>
               <div class="flex items-center space-x-2">
                 <button id="admin-mass-delete-codes-btn" type="button" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold border border-rose-100 rounded-2xl text-xs md:text-sm transition-all active:scale-95">🗑️ Очистить неиспользованные</button>
+                <select id="admin-code-duration-select" class="px-2.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold text-xs md:text-sm focus:outline-none focus:border-sky-500 transition-all cursor-pointer">
+                  <option value="1">1 сутки</option>
+                  <option value="2">2 суток</option>
+                  <option value="3">3 суток</option>
+                  <option value="30" selected>30 дней</option>
+                </select>
                 <button id="admin-generate-code-btn" type="button" class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-xs md:text-sm transition-all active:scale-95">+ Сгенерировать код</button>
               </div>
             </div>
@@ -511,6 +517,7 @@
                 <thead>
                   <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
                     <th class="py-3 px-2">Код доступа</th>
+                    <th class="py-3 px-2">Срок</th>
                     <th class="py-3 px-2">Статус</th>
                     <th class="py-3 px-2">Кто активировал</th>
                     <th class="py-3 px-2">Дата создания</th>
@@ -646,6 +653,11 @@
       <button data-tab="customers" class="nav-tab flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
         <span class="text-[9px] font-bold mt-0.5">Долги</span>
+      </button>
+
+      <button data-tab="exchange" class="nav-tab flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+        <span class="text-[9px] font-bold mt-0.5">Обмен</span>
       </button>
 
       <button id="seller-settings-btn-mobile" class="flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">

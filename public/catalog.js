@@ -307,3 +307,6 @@ const SEED_CATALOG = [
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = SEED_CATALOG;
 }
+if (typeof window !== 'undefined') {
+  window.SEED_CATALOG = SEED_CATALOG;
+}

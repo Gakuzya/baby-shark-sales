@@ -1184,7 +1184,7 @@ async function handleSaveProduct(e) {
         showNotification('Выберите товар из каталога или переключитесь в ручной режим', 'warning');
         return;
       }
-      const catalog = window.SEED_CATALOG || [];
+      const catalog = window.SEED_CATALOG || (typeof SEED_CATALOG !== 'undefined' ? SEED_CATALOG : []);
       const item = catalog.find(x => x.id === selectedSkuId);
       if (!item) {
         showNotification('Выбранный товар не найден в каталоге', 'error');
@@ -2422,7 +2422,7 @@ function setupSmartProductModal() {
   
   skuSelect.onchange = (e) => {
     const selectedSkuId = e.target.value;
-    const catalog = window.SEED_CATALOG || [];
+    const catalog = window.SEED_CATALOG || (typeof SEED_CATALOG !== 'undefined' ? SEED_CATALOG : []);
     const item = catalog.find(x => x.id === selectedSkuId);
     if (item) {
       document.getElementById('prod-purchase-price').value = item.defaultPurchasePrice;
@@ -2444,7 +2444,7 @@ function updateCatalogSkuOptions() {
     targetCat = `${currentCatalogCategory}-${currentCatalogType}`;
   }
   
-  const catalog = window.SEED_CATALOG || [];
+  const catalog = window.SEED_CATALOG || (typeof SEED_CATALOG !== 'undefined' ? SEED_CATALOG : []);
   const candidates = catalog.filter(x => x.category === targetCat);
   
   const existingNames = state.products.map(p => p.size.toLowerCase());

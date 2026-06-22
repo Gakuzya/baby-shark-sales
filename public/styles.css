@@ -4,6 +4,28 @@
 body {
   font-family: 'Inter', sans-serif;
 }
+
+/* Disable double-tap to zoom and disable text highlighting on tap for interactive controls */
+button, 
+input, 
+select, 
+textarea, 
+a, 
+[role="button"] {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Enable text selection back for standard inputs and textareas */
+input[type="text"],
+input[type="number"],
+input[type="email"],
+input[type="password"],
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
 h1, h2, h3, h4, h5, h6, .font-brand {
   font-family: 'Outfit', sans-serif;
 }
@@ -312,4 +334,21 @@ html, body {
 #pay-debt-form {
   overscroll-behavior: none;
   overflow-y: auto;
+}
+
+/* Safe areas support for mobile overlay modals */
+.modal-overlay {
+  padding-top: max(1rem, env(safe-area-inset-top)) !important;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+}
+
+/* Mobile Safe Area Inset Top (up to md breakpoint = 767px) */
+@media (max-width: 767px) {
+  @supports (padding-top: env(safe-area-inset-top)) {
+    main {
+      margin-top: env(safe-area-inset-top) !important;
+      height: calc(100dvh - env(safe-area-inset-top) - 64px) !important; /* 64px for bottom nav */
+      max-height: calc(100dvh - env(safe-area-inset-top) - 64px) !important;
+    }
+  }
 }

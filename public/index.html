@@ -65,7 +65,12 @@
             <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider">Пароль</label>
             <button type="button" id="forgot-password-link" class="text-xs text-sky-600 font-semibold hover:underline">Забыли пароль?</button>
           </div>
-          <input type="password" id="login-password" required placeholder="••••••••" class="w-full px-5 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+          <div class="relative">
+            <input type="password" id="login-password" required placeholder="••••••••" class="w-full px-5 py-4 pr-14 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+            <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
+              <svg class="w-5 h-5 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            </button>
+          </div>
         </div>
         <button type="submit" class="w-full py-4 text-white font-bold rounded-2xl shadow-lg baby-shark-btn-gradient transition-all mt-2">
           Войти в кабинет
@@ -96,11 +101,21 @@
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Пароль</label>
-          <input type="password" id="signup-password" required placeholder="минимум 6 символов" class="w-full px-5 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+          <div class="relative">
+            <input type="password" id="signup-password" required placeholder="минимум 6 символов" class="w-full px-5 py-4 pr-14 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+            <button type="button" onclick="togglePasswordVisibility('signup-password', this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
+              <svg class="w-5 h-5 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            </button>
+          </div>
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Подтвердите пароль</label>
-          <input type="password" id="signup-confirm-password" required placeholder="••••••••" class="w-full px-5 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+          <div class="relative">
+            <input type="password" id="signup-confirm-password" required placeholder="••••••••" class="w-full px-5 py-4 pr-14 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+            <button type="button" onclick="togglePasswordVisibility('signup-confirm-password', this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
+              <svg class="w-5 h-5 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            </button>
+          </div>
         </div>
         <button type="submit" class="w-full py-4 text-white font-bold rounded-2xl shadow-lg baby-shark-btn-gradient transition-all mt-2">
           Зарегистрироваться
@@ -384,195 +399,188 @@
       <section id="admin-section" class="app-section hidden space-y-6">
         <div>
           <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800 dark:text-white font-brand">Панель администратора</h2>
-          <p class="text-sm text-slate-400 mt-0.5">Управление кодами продавцов и статистика по сайту</p>
+          <p class="text-sm text-slate-400 mt-0.5">Управление продавцами, кодами доступа и статистика</p>
         </div>
 
-        <!-- System KPI Stats -->
-        <div id="admin-kpi-stats" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <!-- Admin Sub-Tabs Navigation -->
+        <div class="flex space-x-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-2xl">
+          <button id="admin-tab-sellers" onclick="switchAdminTab('sellers')" class="admin-sub-tab flex-1 py-2.5 px-3 text-xs font-bold rounded-xl bg-white dark:bg-slate-800 text-sky-600 shadow-sm transition-all">👥 Продавцы</button>
+          <button id="admin-tab-codes" onclick="switchAdminTab('codes')" class="admin-sub-tab flex-1 py-2.5 px-3 text-xs font-bold rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-700 transition-all">🔑 Коды доступа</button>
+          <button id="admin-tab-history" onclick="switchAdminTab('history')" class="admin-sub-tab flex-1 py-2.5 px-3 text-xs font-bold rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-700 transition-all">📋 История входов</button>
+        </div>
+
+
+        <!-- TAB: SELLERS (default) -->
+        <div id="admin-panel-sellers" class="space-y-6">
+          <!-- Admin Users Directory & Subscriptions Management -->
+          <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <h3 class="font-bold text-slate-800 dark:text-white text-base">Управление подписками продавцов</h3>
+                <p class="text-xs text-slate-400 mt-0.5">Список продавцов, статус онлайн и даты подписки.</p>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs md:text-sm">
+                <thead>
+                  <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
+                    <th class="py-3 px-2">Продавец</th>
+                    <th class="py-3 px-2">Код</th>
+                    <th class="py-3 px-2">Статус</th>
+                    <th class="py-3 px-2">Подписка до</th>
+                    <th class="py-3 px-2">Продление</th>
+                    <th class="py-3 px-2">Удалить</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
+                  <!-- Loaded dynamically in app.js -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Seller Stats Table Card -->
+          <div id="admin-sellers-stats-card" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+            <div>
+              <h3 class="font-bold text-slate-800 dark:text-white text-base">Статистика по продавцам</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Сводные показатели продаж, прибыли и долгов.</p>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs md:text-sm">
+                <thead>
+                  <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
+                    <th class="py-3 px-2">Продавец</th>
+                    <th class="py-3 px-2">Продажи</th>
+                    <th class="py-3 px-2">Прибыль</th>
+                    <th class="py-3 px-2">Долги</th>
+                    <th class="py-3 px-2">Пачек</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-sellers-stats-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
+                  <!-- Loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: CODES -->
+        <div id="admin-panel-codes" class="space-y-6 hidden">
+          <!-- Supabase Cloud Config Form -->
+          <div id="admin-supabase-config" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="font-bold text-slate-800 dark:text-white text-base">Интеграция с Supabase (Облако)</h3>
+                <p class="text-xs text-slate-400 mt-0.5">Синхронизируйте данные между устройствами.</p>
+              </div>
+              <div id="supabase-status-badge"></div>
+            </div>
+            <form id="supabase-config-form" class="space-y-4 pt-2">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Supabase Project URL</label>
+                  <input type="text" id="supabase-url" placeholder="https://xxxxxx.supabase.co" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm dark:text-white">
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Supabase Anon Key</label>
+                  <input type="password" id="supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm dark:text-white">
+                </div>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                <button type="submit" class="flex-1 py-3 px-5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all text-center">Сохранить настройки</button>
+                <button type="button" id="sync-db-btn" class="flex-1 py-3 px-5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold border border-emerald-100 rounded-2xl text-sm transition-all text-center hidden">☁️ Выгрузить данные в облако</button>
+              </div>
+            </form>
+            <div id="supabase-details"></div>
+          </div>
+
+          <!-- Seller Codes Management -->
+          <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <h3 class="font-bold text-slate-800 dark:text-white text-base">Коды доступа для продавцов</h3>
+                <p class="text-xs text-slate-400 mt-0.5">Создавайте 4-значные коды для регистрации продавцов.</p>
+              </div>
+              <div class="flex items-center space-x-2">
+                <button id="admin-mass-delete-codes-btn" type="button" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold border border-rose-100 rounded-2xl text-xs md:text-sm transition-all active:scale-95">🗑️ Очистить неиспользованные</button>
+                <button id="admin-generate-code-btn" type="button" class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-xs md:text-sm transition-all active:scale-95">+ Сгенерировать код</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs md:text-sm">
+                <thead>
+                  <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
+                    <th class="py-3 px-2">Код доступа</th>
+                    <th class="py-3 px-2">Статус</th>
+                    <th class="py-3 px-2">Кто активировал</th>
+                    <th class="py-3 px-2">Дата создания</th>
+                    <th class="py-3 px-2">Действие</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-codes-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300">
+                  <!-- Loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: LOGIN HISTORY -->
+        <div id="admin-panel-history" class="space-y-6 hidden">
+          <div id="admin-activity-logs-card" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+            <div>
+              <h3 class="font-bold text-slate-800 dark:text-white text-base">История входов и выходов</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Лог посещений системы пользователями (авторизация и выход).</p>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs md:text-sm">
+                <thead>
+                  <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
+                    <th class="py-3 px-2">Пользователь</th>
+                    <th class="py-3 px-2">Действие</th>
+                    <th class="py-3 px-2">Время</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-activity-logs-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
+                  <!-- Loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI Stats (hidden for system admin, shown for others) -->
+        <div id="admin-kpi-stats" class="grid grid-cols-1 md:grid-cols-4 gap-4 hidden">
           <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
             <div>
               <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Глобальные продажи</span>
               <div id="admin-total-sales" class="text-xl md:text-2xl font-extrabold text-slate-800 dark:text-white font-brand">0 ₸</div>
             </div>
-            <div class="p-3.5 bg-emerald-50 dark:bg-emerald-900/30 rounded-2xl text-emerald-600 dark:text-emerald-400">
-              💵
-            </div>
+            <div class="p-3.5 bg-emerald-50 dark:bg-emerald-900/30 rounded-2xl text-emerald-600 dark:text-emerald-400">💵</div>
           </div>
           <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
             <div>
               <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Глобальные закупы</span>
               <div id="admin-total-purchases" class="text-xl md:text-2xl font-extrabold text-slate-800 dark:text-white font-brand">0 ₸</div>
             </div>
-            <div class="p-3.5 bg-sky-50 dark:bg-sky-900/30 rounded-2xl text-sky-600 dark:text-sky-400">
-              📦
-            </div>
+            <div class="p-3.5 bg-sky-50 dark:bg-sky-900/30 rounded-2xl text-sky-600 dark:text-sky-400">📦</div>
           </div>
           <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
             <div>
               <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Общая чистая прибыль</span>
               <div id="admin-total-profit" class="text-xl md:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-brand">0 ₸</div>
             </div>
-            <div class="p-3.5 bg-emerald-100/50 dark:bg-emerald-900/50 rounded-2xl text-emerald-700 dark:text-emerald-300">
-              📈
-            </div>
+            <div class="p-3.5 bg-emerald-100/50 dark:bg-emerald-900/50 rounded-2xl text-emerald-700 dark:text-emerald-300">📈</div>
           </div>
           <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
             <div>
               <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Всего продавцов</span>
               <div id="admin-total-sellers" class="text-xl md:text-2xl font-extrabold text-slate-800 dark:text-white font-brand">0</div>
             </div>
-            <div class="p-3.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-2xl text-indigo-600 dark:text-indigo-400">
-              👥
-            </div>
-          </div>
-        </div>
-
-        <!-- Supabase Cloud Config Form (Moved from settings) -->
-        <div id="admin-supabase-config" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
-          <div class="flex justify-between items-start">
-            <div>
-              <h3 class="font-bold text-slate-800 dark:text-white text-base">Интеграция с Supabase (Облако)</h3>
-              <p class="text-xs text-slate-400 mt-0.5">Синхронизируйте свои данные между устройствами и защитите их от утери.</p>
-            </div>
-            <div id="supabase-status-badge">
-              <!-- Loaded dynamically -->
-            </div>
-          </div>
-
-          <form id="supabase-config-form" class="space-y-4 pt-2">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Supabase Project URL</label>
-                <input type="text" id="supabase-url" placeholder="https://xxxxxx.supabase.co" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm dark:text-white">
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Supabase Anon Key</label>
-                <input type="password" id="supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm dark:text-white">
-              </div>
-            </div>
-
-            <div class="flex flex-col sm:flex-row gap-3 pt-2">
-              <button type="submit" class="flex-1 py-3 px-5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all text-center">
-                Сохранить настройки
-              </button>
-              <button type="button" id="sync-db-btn" class="flex-1 py-3 px-5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold border border-emerald-100 rounded-2xl text-sm transition-all text-center hidden">
-                ☁️ Выгрузить локальные данные в облако
-              </button>
-            </div>
-          </form>
-          <div id="supabase-details"></div>
-        </div>
-
-        <!-- Activity Logs (Logins/Logouts) -->
-        <div id="admin-activity-logs-card" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
-          <div>
-            <h3 class="font-bold text-slate-800 dark:text-white text-base">История входов и выходов</h3>
-            <p class="text-xs text-slate-400 mt-0.5">Лог посещений системы пользователями (авторизация и выход).</p>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs md:text-sm">
-              <thead>
-                <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
-                  <th class="py-3 px-2">Пользователь</th>
-                  <th class="py-3 px-2">Действие</th>
-                  <th class="py-3 px-2">Время</th>
-                </tr>
-              </thead>
-              <tbody id="admin-activity-logs-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
-                <!-- Loaded dynamically -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Seller Codes Management -->
-        <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
-          <div class="flex flex-wrap justify-between items-center gap-2">
-            <div>
-              <h3 class="font-bold text-slate-800 dark:text-white text-base">Коды доступа для продавцов</h3>
-              <p class="text-xs text-slate-400 mt-0.5">Создавайте 4-значные коды, чтобы продавцы могли зарегистрироваться.</p>
-            </div>
-            <div class="flex items-center space-x-2">
-              <button id="admin-mass-delete-codes-btn" type="button" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold border border-rose-100 rounded-2xl text-xs md:text-sm transition-all active:scale-95">
-                🗑️ Очистить неиспользованные
-              </button>
-              <button id="admin-generate-code-btn" type="button" class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-xs md:text-sm transition-all active:scale-95">
-                + Сгенерировать код
-              </button>
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs md:text-sm">
-              <thead>
-                <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
-                  <th class="py-3 px-2">Код доступа</th>
-                  <th class="py-3 px-2">Статус</th>
-                  <th class="py-3 px-2">Кто активировал</th>
-                  <th class="py-3 px-2">Дата создания</th>
-                  <th class="py-3 px-2">Действие</th>
-                </tr>
-              </thead>
-              <tbody id="admin-codes-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300">
-                <!-- Loaded dynamically -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Admin Users Directory & Subscriptions Management -->
-        <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
-          <div>
-            <h3 class="font-bold text-slate-800 dark:text-white text-base">Управление подписками продавцов</h3>
-            <p class="text-xs text-slate-400 mt-0.5">Список всех зарегистрированных продавцов, статус их активности и даты окончания подписки.</p>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs md:text-sm">
-              <thead>
-                <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
-                  <th class="py-3 px-2">Продавец (Email)</th>
-                  <th class="py-3 px-2">Код активации</th>
-                  <th class="py-3 px-2">Статус</th>
-                  <th class="py-3 px-2">Окончание подписки</th>
-                  <th class="py-3 px-2">Продление подписки</th>
-                </tr>
-              </thead>
-              <tbody id="admin-users-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
-                <!-- Loaded dynamically in app.js -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Seller Stats Table Card -->
-        <div id="admin-sellers-stats-card" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
-          <div>
-            <h3 class="font-bold text-slate-800 dark:text-white text-base">Статистика по продавцам</h3>
-            <p class="text-xs text-slate-400 mt-0.5">Сводные показатели продаж, чистой прибыли и долгов по каждому продавцу.</p>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs md:text-sm">
-              <thead>
-                <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
-                  <th class="py-3 px-2">Продавец (Email)</th>
-                  <th class="py-3 px-2">Продажи</th>
-                  <th class="py-3 px-2">Чистая прибыль</th>
-                  <th class="py-3 px-2">Сумма долгов</th>
-                  <th class="py-3 px-2">Продано пачек</th>
-                </tr>
-              </thead>
-              <tbody id="admin-sellers-stats-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
-                <!-- Loaded dynamically -->
-              </tbody>
-            </table>
+            <div class="p-3.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-2xl text-indigo-600 dark:text-indigo-400">👥</div>
           </div>
         </div>
       </section>
-
-      <!-- ================= SECTION: EXCHANGE (BARTER) ================= -->
       <section id="exchange-section" class="app-section hidden space-y-6">
         <div>
           <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800 dark:text-white font-brand">Обмен товара (Бартер)</h2>
@@ -945,11 +953,12 @@
     </div>
 
     <!-- Quick Suggestions -->
-    <div id="chat-suggestions" class="p-2.5 bg-white border-t border-slate-100 overflow-x-auto whitespace-nowrap flex space-x-1.5 max-h-12 scrollbar-none">
-      <button class="px-3 py-1 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all shrink-0">Таблица размеров</button>
-      <button class="px-3 py-1 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all shrink-0">Как продать?</button>
-      <button class="px-3 py-1 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all shrink-0">Отчет за смену</button>
-      <button class="px-3 py-1 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all shrink-0">Подключить облако</button>
+    <div id="chat-suggestions" class="p-2.5 bg-white border-t border-slate-100 flex flex-wrap gap-1.5">
+      <button class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Таблица размеров</button>
+      <button class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Как продать?</button>
+      <button class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Отчет за смену</button>
+      <button class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Как оформить закуп?</button>
+      <button class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Учет долгов</button>
     </div>
 
     <!-- Input Form + Support button -->
@@ -1159,11 +1168,21 @@
           </div>
           <div>
             <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Новый Пароль (необязательно)</label>
-            <input type="password" id="settings-new-password" placeholder="минимум 6 символов" class="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none transition-all text-sm dark:text-white">
+            <div class="relative">
+              <input type="password" id="settings-new-password" placeholder="минимум 6 символов" class="w-full px-4 py-2.5 pr-12 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none transition-all text-sm dark:text-white">
+              <button type="button" onclick="togglePasswordVisibility('settings-new-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
+                <svg class="w-4 h-4 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              </button>
+            </div>
           </div>
           <div>
             <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Текущий Пароль (для подтверждения)</label>
-            <input type="password" id="settings-current-password" placeholder="••••••••" class="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none transition-all text-sm dark:text-white">
+            <div class="relative">
+              <input type="password" id="settings-current-password" placeholder="••••••••" class="w-full px-4 py-2.5 pr-12 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none transition-all text-sm dark:text-white">
+              <button type="button" onclick="togglePasswordVisibility('settings-current-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
+                <svg class="w-4 h-4 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              </button>
+            </div>
           </div>
         </div>
 

@@ -1819,6 +1819,74 @@ async function saveSellerSettings(e) {
   showNotification('Настройки сохранены!', 'success');
 }
 
+// Toggle password field visibility (show/hide)
+function togglePasswordVisibility(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const isHidden = input.type === 'password';
+  input.type = isHidden ? 'text' : 'password';
+  const icon = btn.querySelector('svg');
+  if (icon) {
+    if (isHidden) {
+      icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>';
+    } else {
+      icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>';
+    }
+  }
+}
+window.togglePasswordVisibility = togglePasswordVisibility;
+
+// Admin sub-tab navigation
+function switchAdminTab(tabName) {
+  const tabs = ['sellers', 'codes', 'history'];
+  tabs.forEach(t => {
+    const panel = document.getElementById('admin-panel-' + t);
+    const btn = document.getElementById('admin-tab-' + t);
+    if (panel) panel.classList.add('hidden');
+    if (btn) {
+      btn.classList.remove('bg-white', 'dark:bg-slate-800', 'text-sky-600', 'shadow-sm');
+      btn.classList.add('text-slate-500', 'dark:text-slate-400');
+    }
+  });
+  const activePanel = document.getElementById('admin-panel-' + tabName);
+  const activeBtn = document.getElementById('admin-tab-' + tabName);
+  if (activePanel) activePanel.classList.remove('hidden');
+  if (activeBtn) {
+    activeBtn.classList.add('bg-white', 'dark:bg-slate-800', 'text-sky-600', 'shadow-sm');
+    activeBtn.classList.remove('text-slate-500', 'dark:text-slate-400');
+  }
+  if (tabName === 'history') {
+    renderAdminActivityLogs();
+  }
+}
+window.switchAdminTab = switchAdminTab;
+
+// Render activity logs (called lazily when history tab opens)
+async function renderAdminActivityLogs() {
+  const logsList = document.getElementById('admin-activity-logs-list');
+  if (!logsList) return;
+  logsList.innerHTML = '<tr><td colspan="3" class="py-4 text-center text-slate-400"><div class="inline-block w-5 h-5 border-2 border-sky-400 border-t-transparent rounded-full animate-spin"></div></td></tr>';
+  const logs = await window.db.getActivityLogs();
+  const reversedLogs = [...logs].reverse();
+  logsList.innerHTML = '';
+  if (reversedLogs.length === 0) {
+    logsList.innerHTML = '<tr><td colspan="3" class="py-4 text-center text-slate-400">' + String.fromCharCode(78,101,116,32,122,97,112,105,115,101,106,32,111,32,112,111,115,101,115,104,99,104,101,110,105,121,97,104,46) + '</td></tr>';
+  } else {
+    reversedLogs.forEach(log => {
+      const timeFormatted = new Date(log.timestamp).toLocaleString('ru-RU');
+      const isLogin = log.action.includes('\u0412\u043e\u0448\u0435\u043b');
+      const tr = document.createElement('tr');
+      tr.className = 'border-b border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-300';
+      tr.innerHTML = '<td class="py-3.5 px-2 font-semibold text-xs md:text-sm truncate max-w-[180px]" title="' + log.email + '">' + log.email + '</td>' +
+        '<td class="py-3.5 px-2 text-xs md:text-sm"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ' +
+        (isLogin ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400') +
+        '">' + log.action + '</span></td>' +
+        '<td class="py-3.5 px-2 text-slate-400 text-xs">' + timeFormatted + '</td>';
+      logsList.appendChild(tr);
+    });
+  }
+}
+
 // Admin panel rendering
 async function renderAdminPanel() {
   showLoader(true);
@@ -1912,37 +1980,7 @@ async function renderAdminPanel() {
     }
   }
 
-  // Render activity logs
-  const logsList = document.getElementById('admin-activity-logs-list');
-  if (logsList) {
-    logsList.innerHTML = '';
-    const logs = await window.db.getActivityLogs();
-    const reversedLogs = [...logs].reverse();
-    if (reversedLogs.length === 0) {
-      logsList.innerHTML = `
-        <tr>
-          <td colspan="3" class="py-4 text-center text-slate-400 dark:text-slate-500">Нет записей о посещениях.</td>
-        </tr>`;
-    } else {
-      reversedLogs.forEach(log => {
-        const timeFormatted = new Date(log.timestamp).toLocaleString('ru-RU');
-        const tr = document.createElement('tr');
-        tr.className = 'border-b border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-300';
-        tr.innerHTML = `
-          <td class="py-3.5 px-2 font-semibold text-slate-850 dark:text-slate-350 text-xs md:text-sm truncate max-w-[180px]" title="${log.email}">${log.email}</td>
-          <td class="py-3.5 px-2 text-xs md:text-sm">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-              log.action.includes('Вошел') 
-                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400' 
-                : 'bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400'
-            }">${log.action}</span>
-          </td>
-          <td class="py-3.5 px-2 text-slate-400 text-xs">${timeFormatted}</td>
-        `;
-        logsList.appendChild(tr);
-      });
-    }
-  }
+  // (Activity logs are loaded lazily in renderAdminActivityLogs when the History tab is clicked)
 
   // Render seller codes
   const codesList = document.getElementById('admin-codes-list');
@@ -2042,6 +2080,11 @@ async function renderAdminPanel() {
               <option value="unlimited">Безлимит</option>
             </select>
           </td>
+          <td class="py-3 px-2">
+            <button onclick="handleDeleteUserAccount('${u.id}', '${u.email}')" class="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-all" title="\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0430\u043a\u043a\u0430\u0443\u043d\u0442">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </button>
+          </td>
         `;
         usersList.appendChild(tr);
       });
@@ -2072,6 +2115,26 @@ async function handleExtendSubscription(userId, selectEl) {
   }
 }
 window.handleExtendSubscription = handleExtendSubscription;
+
+async function handleDeleteUserAccount(userId, email) {
+  const confirmDelete = await showConfirm(
+    '\u0423\u0434\u0430\u043b\u0438\u0442\u044c \u0430\u043a\u043a\u0430\u0443\u043d\u0442 \u043f\u0440\u043e\u0434\u0430\u0432\u0446\u0430',
+    '\u0412\u044b \u0443\u0432\u0435\u0440\u0435\u043d\u044b, \u0447\u0442\u043e \u0445\u043e\u0442\u0438\u0442\u0435 \u0443\u0434\u0430\u043b\u0438\u0442\u044c \u0430\u043a\u043a\u0430\u0443\u043d\u0442 "' + email + '"? \u0412\u0441\u0435 \u0434\u0430\u043d\u043d\u044b\u0435 \u0431\u0443\u0434\u0443\u0442 \u0443\u0442\u0435\u0440\u044f\u043d\u044b \u0431\u0435\u0437\u0432\u043e\u0437\u0432\u0440\u0430\u0442\u043d\u043e.'
+  );
+  if (!confirmDelete) return;
+
+  showLoader(true);
+  const res = await window.db.deleteUserAccount(userId);
+  showLoader(false);
+
+  if (res.success) {
+    showNotification('\u0410\u043a\u043a\u0430\u0443\u043d\u0442 \u0443\u0434\u0430\u043b\u0435\u043d', 'success');
+    renderAdminPanel();
+  } else {
+    showNotification(res.error || '\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0443\u0434\u0430\u043b\u0438\u0442\u044c \u0430\u043a\u043a\u0430\u0443\u043d\u0442', 'error');
+  }
+}
+window.handleDeleteUserAccount = handleDeleteUserAccount;
 
 async function handleDeleteCode(code) {
   const confirmDelete = await showConfirm('Удалить код доступа', `Вы уверены, что хотите удалить код ${code}?`);

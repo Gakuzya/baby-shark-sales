@@ -1722,6 +1722,46 @@ class DatabaseManager {
     return { success: true };
   }
 
+  async deleteUserAccount(userId) {
+    if (!this.isAdmin()) return { success: false, error: 'Доступ запрещен' };
+
+    if (this.isCloud()) {
+      try {
+        // Release any seller codes tied to this user
+        await this.supabase
+          .from('seller_codes')
+          .update({ user_id: null })
+          .eq('user_id', userId);
+        // Delete profile row
+        const { error } = await this.supabase
+          .from('profiles')
+          .delete()
+          .eq('id', userId);
+        if (error) throw error;
+        return { success: true };
+      } catch (e) {
+        console.error('Supabase deleteUserAccount failed', e);
+        return { success: false, error: e.message };
+      }
+    }
+
+    // Local
+    const db = await this.getLocalDb();
+    const accounts = db.accounts || [];
+    const acc = accounts.find(a => a.id === userId);
+    if (!acc) return { success: false, error: 'Пользователь не найден' };
+    // Safety: do not delete admin accounts
+    if (acc.is_admin) return { success: false, error: 'Нельзя удалить аккаунт администратора' };
+    // Release seller code
+    const codes = db.seller_codes || [];
+    const codeIdx = codes.findIndex(c => c.user_id === userId);
+    if (codeIdx !== -1) codes[codeIdx].user_id = null;
+    db.seller_codes = codes;
+    db.accounts = accounts.filter(a => a.id !== userId);
+    await this.saveLocalDb(db);
+    return { success: true };
+  }
+
   async massDeleteUnusedCodes() {
     if (!this.isAdmin()) return { success: false, error: 'Доступ запрещен' };
 

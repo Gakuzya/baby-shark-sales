@@ -1785,8 +1785,8 @@ async function saveSellerSettings(e) {
 
   // Credential updates
   const newEmail = document.getElementById('settings-new-email').value.trim();
-  const newPassword = document.getElementById('settings-new-password').value.trim();
-  const currentPassword = document.getElementById('settings-current-password').value.trim();
+  const newPassword = document.getElementById('settings-new-password').value;
+  const currentPassword = document.getElementById('settings-current-password').value;
 
   if (newEmail || newPassword) {
     if (!currentPassword) {

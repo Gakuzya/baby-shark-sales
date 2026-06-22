@@ -1537,7 +1537,10 @@ class DatabaseManager {
           password: currentPassword
         });
         if (authErr) {
-          return { success: false, error: 'Неверный текущий пароль для подтверждения изменений' };
+          const errMsg = authErr.message === 'Invalid login credentials' 
+            ? 'Неверный текущий пароль для подтверждения изменений' 
+            : authErr.message;
+          return { success: false, error: errMsg };
         }
 
         // 2. Perform updates

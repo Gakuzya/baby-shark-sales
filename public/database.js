@@ -235,7 +235,8 @@ class DatabaseManager {
         is_admin: isOwner, 
         seller_code: null,
         subscription_end: subscriptionEnd,
-        last_seen: new Date().toISOString()
+        last_seen: new Date().toISOString(),
+        banned_until: null
       };
       
       accounts.push(newUser);
@@ -292,6 +293,19 @@ class DatabaseManager {
         });
         if (error) throw error;
 
+        // Check if user is banned
+        const { data: profile, error: profileErr } = await this.supabase
+          .from('profiles')
+          .select('banned_until')
+          .eq('id', data.user.id)
+          .single();
+
+        if (profile && profile.banned_until && new Date(profile.banned_until) > new Date()) {
+          const banTime = new Date(profile.banned_until).toLocaleString('ru-RU');
+          await this.supabase.auth.signOut();
+          return { success: false, error: `Ваш аккаунт заблокирован до ${banTime}` };
+        }
+
         this.currentUser = {
           id: data.user.id,
           email: data.user.email,
@@ -316,6 +330,11 @@ class DatabaseManager {
       
       if (!user) {
         return { success: false, error: 'Неверный email или пароль' };
+      }
+
+      if (user.banned_until && new Date(user.banned_until) > new Date()) {
+        const banTime = new Date(user.banned_until).toLocaleString('ru-RU');
+        return { success: false, error: `Ваш аккаунт заблокирован до ${banTime}` };
       }
 
       this.currentUser = { id: user.id, email: user.email, provider: 'local', is_admin: user.is_admin };
@@ -1606,7 +1625,8 @@ class DatabaseManager {
           invite_code: p.invite_code || '—',
           subscription_end: p.subscription_end,
           last_seen: p.last_seen,
-          online: p.last_seen ? (Date.now() - new Date(p.last_seen).getTime() < 120000) : false
+          online: p.last_seen ? (Date.now() - new Date(p.last_seen).getTime() < 120000) : false,
+          banned_until: p.banned_until || null
         }));
       } catch (e) {
         console.error('Supabase getUsersList failed', e);
@@ -1623,8 +1643,78 @@ class DatabaseManager {
       invite_code: a.seller_code || '—',
       subscription_end: a.subscription_end,
       last_seen: a.last_seen,
-      online: a.last_seen ? (Date.now() - new Date(a.last_seen).getTime() < 120000) : false
+      online: a.last_seen ? (Date.now() - new Date(a.last_seen).getTime() < 120000) : false,
+      banned_until: a.banned_until || null
     }));
+  }
+
+  async banUser(userId, durationDays) {
+    if (!this.isAdmin()) return { success: false, error: 'Доступ запрещен' };
+
+    let bannedUntilStr = null;
+    if (durationDays !== 'unban') {
+      const days = parseInt(durationDays);
+      const date = new Date();
+      date.setDate(date.getDate() + days);
+      bannedUntilStr = date.toISOString();
+    }
+
+    if (this.isCloud()) {
+      try {
+        const { error } = await this.supabase
+          .from('profiles')
+          .update({ banned_until: bannedUntilStr })
+          .eq('id', userId);
+        if (error) throw error;
+        return { success: true, message: durationDays === 'unban' ? 'Пользователь успешно разблокирован!' : `Пользователь заблокирован!` };
+      } catch (e) {
+        console.error('Supabase banUser failed', e);
+        return { success: false, error: e.message };
+      }
+    }
+
+    // Local
+    const db = await this.getLocalDb();
+    const accounts = db.accounts || [];
+    const idx = accounts.findIndex(a => a.id === userId);
+    if (idx !== -1) {
+      accounts[idx].banned_until = bannedUntilStr;
+      db.accounts = accounts;
+      await this.saveLocalDb(db);
+      return { success: true, message: durationDays === 'unban' ? 'Пользователь успешно разблокирован!' : `Пользователь заблокирован!` };
+    }
+    return { success: false, error: 'Пользователь не найден' };
+  }
+
+  async checkBanStatus() {
+    if (!this.currentUser) return { isBanned: false };
+    if (this.isAdmin()) return { isBanned: false };
+
+    if (this.isCloud()) {
+      try {
+        const { data, error } = await this.supabase
+          .from('profiles')
+          .select('banned_until')
+          .eq('id', this.currentUser.id)
+          .single();
+        if (error) throw error;
+        if (data && data.banned_until && new Date(data.banned_until) > new Date()) {
+          return { isBanned: true, bannedUntil: new Date(data.banned_until).toLocaleString('ru-RU') };
+        }
+      } catch (e) {
+        console.error('Failed to check cloud ban status', e);
+      }
+      return { isBanned: false };
+    }
+
+    // Local
+    const db = await this.getLocalDb();
+    const accounts = db.accounts || [];
+    const acc = accounts.find(a => a.id === this.currentUser.id);
+    if (acc && acc.banned_until && new Date(acc.banned_until) > new Date()) {
+      return { isBanned: true, bannedUntil: new Date(acc.banned_until).toLocaleString('ru-RU') };
+    }
+    return { isBanned: false };
   }
 
   async extendUserSubscription(userId, monthsCount) {

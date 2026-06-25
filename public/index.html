@@ -397,9 +397,17 @@
 
       <!-- ================= SECTION: ADMIN PANEL ================= -->
       <section id="admin-section" class="app-section hidden space-y-6">
-        <div>
-          <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800 dark:text-white font-brand">Панель администратора</h2>
-          <p class="text-sm text-slate-400 mt-0.5">Управление продавцами, кодами доступа и статистика</p>
+        <div class="flex justify-between items-center">
+          <div>
+            <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800 dark:text-white font-brand">Панель администратора</h2>
+            <p class="text-sm text-slate-400 mt-0.5">Управление продавцами, кодами доступа и статистика</p>
+          </div>
+          <button id="admin-logout-btn" onclick="window.db.signOut()" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-400 font-bold border border-rose-100 dark:border-rose-900/50 rounded-2xl text-xs md:text-sm transition-all active:scale-95 flex items-center space-x-1.5 shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013-3v1"/>
+            </svg>
+            <span>Выйти</span>
+          </button>
         </div>
 
         <!-- Admin Sub-Tabs Navigation -->
@@ -429,6 +437,7 @@
                     <th class="py-3 px-2">Статус</th>
                     <th class="py-3 px-2">Подписка до</th>
                     <th class="py-3 px-2">Продление</th>
+                    <th class="py-3 px-2">Бан</th>
                     <th class="py-3 px-2">Удалить</th>
                   </tr>
                 </thead>

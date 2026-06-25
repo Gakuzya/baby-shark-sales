@@ -134,6 +134,14 @@ function initApp() {
     if (user) {
       const activated = await window.db.isUserActivated();
       if (activated) {
+        // Check ban status
+        const banStatus = await window.db.checkBanStatus();
+        if (banStatus.isBanned) {
+          showNotification(`Ваш аккаунт заблокирован до ${banStatus.bannedUntil}`, 'error');
+          window.db.signOut();
+          return;
+        }
+
         // Check subscription expiry
         const subStatus = await window.db.checkSubscriptionStatus();
         if (subStatus.success && subStatus.expired) {
@@ -152,7 +160,13 @@ function initApp() {
         // Heartbeat active user status check (every 30 seconds, non-admin only)
         if (!window.db.isAdmin()) {
           window.db.updateUserActiveStatus();
-          activeHeartbeatInterval = setInterval(() => {
+          activeHeartbeatInterval = setInterval(async () => {
+            const banStatus = await window.db.checkBanStatus();
+            if (banStatus.isBanned) {
+              showNotification(`Ваш аккаунт заблокирован до ${banStatus.bannedUntil}`, 'error');
+              window.db.signOut();
+              return;
+            }
             window.db.updateUserActiveStatus();
           }, 30000);
         }
@@ -2067,8 +2081,16 @@ async function renderAdminPanel() {
           ? `<span class="inline-flex items-center text-emerald-600 font-semibold"><span class="w-2 h-2 bg-emerald-500 rounded-full mr-1.5 animate-pulse"></span> Онлайн</span>`
           : `<span class="inline-flex items-center text-slate-400"><span class="w-2 h-2 bg-slate-350 dark:bg-slate-650 rounded-full mr-1.5"></span> Офлайн</span>`;
           
+        const isBanned = u.banned_until && new Date(u.banned_until) > new Date();
+        const banText = isBanned 
+          ? new Date(u.banned_until).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) 
+          : '';
+        const banBadge = isBanned
+          ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-455 ml-1.5" title="Заблокирован до ${banText}">🚫 Бан</span>`
+          : '';
+
         tr.innerHTML = `
-          <td class="py-3 px-2 font-semibold truncate max-w-[150px]" title="${u.email}">${u.email}</td>
+          <td class="py-3 px-2 font-semibold truncate max-w-[150px]" title="${u.email}">${u.email}${banBadge}</td>
           <td class="py-3 px-2 font-mono font-bold text-sky-600 dark:text-sky-400">${u.invite_code}</td>
           <td class="py-3 px-2">${statusBadge}</td>
           <td class="py-3 px-2 text-xs">${subBadge}</td>
@@ -2080,6 +2102,15 @@ async function renderAdminPanel() {
               <option value="3">+3 мес</option>
               <option value="6">+6 мес</option>
               <option value="unlimited">Безлимит</option>
+            </select>
+          </td>
+          <td class="py-3 px-2">
+            <select onchange="handleBanUser('${u.id}', this)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-white cursor-pointer transition-all">
+              <option value="">Выбрать...</option>
+              <option value="1">1 день</option>
+              <option value="3">3 дня</option>
+              <option value="7">1 неделя</option>
+              ${isBanned ? '<option value="unban">Разбанить</option>' : ''}
             </select>
           </td>
           <td class="py-3 px-2">
@@ -2117,6 +2148,31 @@ async function handleExtendSubscription(userId, selectEl) {
   }
 }
 window.handleExtendSubscription = handleExtendSubscription;
+
+async function handleBanUser(userId, selectEl) {
+  const value = selectEl.value;
+  if (!value) return;
+
+  const actionText = value === 'unban' ? 'разблокировать пользователя' : `заблокировать пользователя на ${value} дн.`;
+  const confirmBan = await showConfirm('Изменение статуса блокировки', `Вы уверены, что хотите ${actionText}?`);
+  if (!confirmBan) {
+    selectEl.value = '';
+    return;
+  }
+
+  showLoader(true);
+  const res = await window.db.banUser(userId, value);
+  showLoader(false);
+
+  if (res.success) {
+    showNotification(res.message, 'success');
+    renderAdminPanel();
+  } else {
+    showNotification(res.error || 'Ошибка изменения статуса блокировки', 'error');
+    selectEl.value = '';
+  }
+}
+window.handleBanUser = handleBanUser;
 
 async function handleDeleteUserAccount(userId, email) {
   const confirmDelete = await showConfirm(

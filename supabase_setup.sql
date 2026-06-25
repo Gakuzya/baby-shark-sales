@@ -113,7 +113,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     email TEXT,
     invite_code TEXT,
     subscription_end TIMESTAMP WITH TIME ZONE DEFAULT (timezone('utc'::text, now()) + interval '1 month'),
-    last_seen TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now())
+    last_seen TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()),
+    banned_until TIMESTAMP WITH TIME ZONE DEFAULT NULL
 );
 
 -- Enable RLS for profiles

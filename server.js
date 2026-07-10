@@ -2,6 +2,8 @@ require('dotenv').config();
 const express = require('express');
 const compression = require('compression');
 const path = require('path');
+const logger = require('./logger');
+const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -76,6 +78,240 @@ app.get('/api/local/db', (req, res) => {
 app.post('/api/local/db', (req, res) => {
   writeLocalDb(req.body);
   res.json({ success: true });
+});
+
+// Production-ready backend sales endpoint with sanitization, Winston logging and rollback
+app.post('/api/sales', async (req, res) => {
+  const { productId, quantity, price, paymentMethod, customerName, isCloud, userId } = req.body;
+  
+  // 1. Validation and Sanitization
+  if (!productId) {
+    return res.status(400).json({ success: false, message: 'Не указан ID товара' });
+  }
+  const qty = Number(quantity);
+  if (isNaN(qty) || qty <= 0 || !Number.isInteger(qty)) {
+    return res.status(400).json({ success: false, message: 'Количество товара должно быть целым положительным числом' });
+  }
+  const customPrice = price !== undefined && price !== null ? Number(price) : null;
+  if (customPrice !== null && (isNaN(customPrice) || customPrice < 0)) {
+    return res.status(400).json({ success: false, message: 'Кастомная цена не может быть отрицательной' });
+  }
+  const validPaymentMethods = ['cash', 'card', 'debt'];
+  if (!validPaymentMethods.includes(paymentMethod)) {
+    return res.status(400).json({ success: false, message: 'Указан неподдерживаемый метод оплаты' });
+  }
+  if (paymentMethod === 'debt' && (!customerName || !customerName.trim())) {
+    return res.status(400).json({ success: false, message: 'Для оформления продажи в долг необходимо указать имя клиента' });
+  }
+
+  logger.info('Processing sale on backend', { productId, qty, paymentMethod, isCloud });
+
+  if (isCloud) {
+    const token = req.headers.authorization;
+    if (!token) {
+      return res.status(401).json({ success: false, message: 'Вы не авторизованы (отсутствует JWT токен)' });
+    }
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: false },
+      global: { headers: { Authorization: token } }
+    });
+
+    let productToRestore = null;
+    let originalStock = 0;
+    let createdTransactionId = null;
+    let isDebtUpdated = false;
+
+    try {
+      // Fetch Product inside cloud db
+      const { data: product, error: prodError } = await supabase
+        .from('products')
+        .select('*')
+        .eq('id', productId)
+        .single();
+      
+      if (prodError || !product) {
+        throw new Error('Товар не найден на складе');
+      }
+
+      productToRestore = product;
+      originalStock = Number(product.stock) || 0;
+
+      if (originalStock < qty) {
+        throw new Error(`Недостаточно товара на складе. Доступно: ${originalStock} шт.`);
+      }
+
+      const sellingPrice = customPrice !== null ? customPrice : Number(product.selling_price || 0);
+      const purchasePrice = Number(product.purchase_price || 0);
+      const totalAmount = sellingPrice * qty;
+
+      // Update Product Stock (Step 1)
+      const { error: stockError } = await supabase
+        .from('products')
+        .update({ stock: originalStock - qty })
+        .eq('id', productId);
+      
+      if (stockError) throw stockError;
+
+      // Update customer debt if needed (Step 2)
+      if (paymentMethod === 'debt') {
+        const trimmedName = customerName.trim();
+        const { data: customers, error: custFetchErr } = await supabase
+          .from('customers')
+          .select('*')
+          .ilike('name', trimmedName);
+        
+        if (custFetchErr) throw custFetchErr;
+        const customer = customers && customers[0];
+
+        if (!customer) {
+          const { error: newCustErr } = await supabase
+            .from('customers')
+            .insert({ name: trimmedName, debt_amount: totalAmount });
+          if (newCustErr) throw newCustErr;
+        } else {
+          const { error: custUpdErr } = await supabase
+            .from('customers')
+            .update({ debt_amount: (Number(customer.debt_amount) || 0) + totalAmount })
+            .eq('id', customer.id);
+          if (custUpdErr) throw custUpdErr;
+        }
+        isDebtUpdated = true;
+      }
+
+      // Create Transaction (Step 3)
+      const { data: transaction, error: transError } = await supabase
+        .from('transactions')
+        .insert({
+          product_id: productId,
+          type: 'sale',
+          quantity: qty,
+          amount: totalAmount,
+          payment_method: paymentMethod,
+          customer_name: paymentMethod === 'debt' ? customerName.trim() : '',
+          timestamp: new Date().toISOString()
+        })
+        .select()
+        .single();
+      
+      if (transError) throw transError;
+      createdTransactionId = transaction.id;
+
+      logger.info('Sale transaction completed successfully in Supabase', { transactionId: createdTransactionId });
+      return res.status(201).json({ success: true, data: transaction });
+
+    } catch (error) {
+      logger.error('Supabase sale transaction failed, performing rollback', { error: error.message, stack: error.stack });
+      
+      // Rollback Product Stock
+      if (productToRestore) {
+        try {
+          await supabase
+            .from('products')
+            .update({ stock: originalStock })
+            .eq('id', productId);
+          logger.info('Rollback: Product stock restored', { productId, originalStock });
+        } catch (e) {
+          logger.error('CRITICAL: Failed to rollback product stock in Supabase', { error: e.message });
+        }
+      }
+
+      // Rollback Customer Debt
+      if (isDebtUpdated && paymentMethod === 'debt') {
+        try {
+          const trimmedName = customerName.trim();
+          const { data: customers } = await supabase
+            .from('customers')
+            .select('*')
+            .ilike('name', trimmedName);
+          const customer = customers && customers[0];
+          if (customer) {
+            const sellingPrice = customPrice !== null ? customPrice : Number(productToRestore?.selling_price || 0);
+            const totalAmount = sellingPrice * qty;
+            await supabase
+              .from('customers')
+              .update({ debt_amount: Math.max(0, (Number(customer.debt_amount) || 0) - totalAmount) })
+              .eq('id', customer.id);
+            logger.info('Rollback: Customer debt reverted', { customerName: trimmedName, revertedAmount: totalAmount });
+          }
+        } catch (e) {
+          logger.error('CRITICAL: Failed to rollback customer debt in Supabase', { error: e.message });
+        }
+      }
+
+      return res.status(500).json({ success: false, message: error.message });
+    }
+
+  } else {
+    // Local storage mode (local_db.json)
+    if (!userId) {
+      return res.status(400).json({ success: false, message: 'Не указан ID пользователя для локального хранилища' });
+    }
+
+    try {
+      const db = readLocalDb();
+      const userProducts = db.products[userId] || [];
+      const product = userProducts.find(p => p.id === productId);
+      if (!product) {
+        throw new Error('Товар не найден на складе');
+      }
+
+      const originalStock = Number(product.stock) || 0;
+      if (originalStock < qty) {
+        throw new Error(`Недостаточно товара на складе. Доступно: ${originalStock} шт.`);
+      }
+
+      const sellingPrice = customPrice !== null ? customPrice : Number(product.selling_price || 0);
+      const purchasePrice = Number(product.purchase_price || 0);
+      const totalAmount = sellingPrice * qty;
+
+      // Update product stock in memory
+      product.stock = originalStock - qty;
+
+      // Update customer debt if needed
+      if (paymentMethod === 'debt') {
+        const trimmedName = customerName.trim();
+        if (!db.customers[userId]) db.customers[userId] = [];
+        const localCustomers = db.customers[userId];
+        let customer = localCustomers.find(c => c.name.trim().toLowerCase() === trimmedName.toLowerCase());
+
+        if (!customer) {
+          customer = {
+            id: 'cust_' + Math.random().toString(36).substr(2, 9),
+            name: trimmedName,
+            phone: '',
+            debt_amount: totalAmount
+          };
+          localCustomers.push(customer);
+        } else {
+          customer.debt_amount = Math.max(0, (Number(customer.debt_amount) || 0) + totalAmount);
+        }
+      }
+
+      // Add transaction in memory
+      if (!db.transactions[userId]) db.transactions[userId] = [];
+      const transaction = {
+        id: 'trans_' + Math.random().toString(36).substr(2, 9),
+        product_id: productId,
+        type: 'sale',
+        quantity: qty,
+        amount: totalAmount,
+        payment_method: paymentMethod,
+        customer_name: paymentMethod === 'debt' ? customerName.trim() : '',
+        timestamp: new Date().toISOString()
+      };
+      db.transactions[userId].push(transaction);
+
+      // Write to database file at the very end (atomic save)
+      writeLocalDb(db);
+      logger.info('Local sale transaction completed successfully', { transactionId: transaction.id });
+      return res.status(201).json({ success: true, data: transaction });
+
+    } catch (error) {
+      logger.error('Local sale transaction failed (automatic rollback - file not updated)', { error: error.message, stack: error.stack });
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
 });
 
 // ============================================================

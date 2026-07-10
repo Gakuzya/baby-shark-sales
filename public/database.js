@@ -180,6 +180,16 @@ class DatabaseManager {
     return this.supabase !== null && this.currentUser !== null && this.currentUser.provider === 'supabase';
   }
 
+  async getSupabaseToken() {
+    if (!this.supabase) return null;
+    try {
+      const { data } = await this.supabase.auth.getSession();
+      return data && data.session ? data.session.access_token : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   // ================= AUTHENTICATION =================
 
   async signUp(email, password) {
@@ -627,6 +637,41 @@ class DatabaseManager {
 
   async addTransaction(transaction) {
     if (!this.currentUser) return null;
+
+    // Redirection to production-ready backend sales endpoint
+    if (transaction.type === 'sale' && transaction.product_id && !(transaction.customer_name && transaction.customer_name.startsWith('EXCHANGE_JSON:'))) {
+      try {
+        const token = await this.getSupabaseToken();
+        const response = await fetch('/api/sales', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': token ? `Bearer ${token}` : ''
+          },
+          body: JSON.stringify({
+            productId: transaction.product_id,
+            quantity: transaction.quantity,
+            price: transaction.amount / transaction.quantity,
+            paymentMethod: transaction.payment_method,
+            customerName: transaction.customer_name,
+            isCloud: this.isCloud(),
+            userId: this.currentUser.id
+          })
+        });
+
+        const resData = await response.json();
+        if (!response.ok || !resData.success) {
+          throw new Error(resData.message || 'Ошибка сервера при проведении продажи');
+        }
+        return resData.data;
+      } catch (e) {
+        console.error('Backend addTransaction (sale) failed:', e);
+        if (typeof showNotification !== 'undefined') {
+          showNotification(e.message, 'error');
+        }
+        return null;
+      }
+    }
 
     try {
       if (transaction.product_id) {

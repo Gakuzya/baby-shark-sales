@@ -15,8 +15,9 @@ const SUPABASE_KEY = process.env.SUPABASE_KEY || '';
 // Enable Gzip compression to optimize speed for mobile devices
 app.use(compression());
 
-// Parse JSON request bodies
-app.use(express.json());
+// Parse JSON request bodies with an increased limit to accommodate database sync sizes
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 // Serve static assets from public folder
 app.use(express.static(path.join(__dirname, 'public')));

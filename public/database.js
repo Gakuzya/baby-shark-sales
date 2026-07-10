@@ -538,9 +538,15 @@ class DatabaseManager {
         
         let result;
         if (product.id) {
+          // For updates, remove system/read-only fields that might fail Supabase policy/schema checks
+          const updateData = { ...productData };
+          delete updateData.id;
+          delete updateData.created_at;
+          delete updateData.user_id;
+
           result = await this.supabase
             .from('products')
-            .update(productData)
+            .update(updateData)
             .eq('id', product.id)
             .select();
         } else {
@@ -693,8 +699,7 @@ class DatabaseManager {
         }
 
         // Update Product Stock
-        product.stock = newStock;
-        const saveRes = await this.saveProduct(product);
+        const saveRes = await this.updateStockOnly(product.id, newStock);
         if (!saveRes) {
           throw new Error('Не удалось обновить остаток товара на складе');
         }
@@ -759,12 +764,8 @@ class DatabaseManager {
         if (product) {
           const prodStock = Number(product.stock) || 0;
           const transQty = Number(trans.quantity) || 0;
-          if (trans.type === 'purchase') {
-            product.stock = Math.max(0, prodStock - transQty);
-          } else if (trans.type === 'sale') {
-            product.stock = prodStock + transQty;
-          }
-          const saveRes = await this.saveProduct(product);
+          const newStock = trans.type === 'purchase' ? Math.max(0, prodStock - transQty) : prodStock + transQty;
+          const saveRes = await this.updateStockOnly(product.id, newStock);
           if (!saveRes) throw new Error('Failed to revert product stock');
         }
       }
@@ -779,8 +780,7 @@ class DatabaseManager {
         if (prodGive) {
           const giveStock = Number(prodGive.stock) || 0;
           const giveQty = Number(data.give_qty) || 0;
-          prodGive.stock = giveStock + giveQty;
-          const saveRes = await this.saveProduct(prodGive);
+          const saveRes = await this.updateStockOnly(prodGive.id, giveStock + giveQty);
           if (!saveRes) throw new Error('Failed to revert exchange give product stock');
         }
         
@@ -789,8 +789,7 @@ class DatabaseManager {
         if (prodGet) {
           const getStock = Number(prodGet.stock) || 0;
           const getQty = Number(data.get_qty) || 0;
-          prodGet.stock = Math.max(0, getStock - getQty);
-          const saveRes = await this.saveProduct(prodGet);
+          const saveRes = await this.updateStockOnly(prodGet.id, Math.max(0, getStock - getQty));
           if (!saveRes) throw new Error('Failed to revert exchange get product stock');
         }
       }

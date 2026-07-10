@@ -72,6 +72,43 @@ function writeLocalDb(data) {
   }
 }
 
+// Database migration to update classic diapers/pants prices to 5000/6600
+function migratePrices() {
+  try {
+    const db = readLocalDb();
+    let updated = false;
+
+    if (db && db.products) {
+      Object.keys(db.products).forEach(userId => {
+        const userProducts = db.products[userId];
+        if (Array.isArray(userProducts)) {
+          userProducts.forEach(p => {
+            if (p.category === 'classic-diapers' || p.category === 'classic-pants') {
+              if (p.purchase_price !== 5000 || p.selling_price !== 6600 || p.defaultPurchasePrice !== 5000 || p.defaultRetailPrice !== 6600) {
+                p.purchase_price = 5000;
+                p.selling_price = 6600;
+                p.defaultPurchasePrice = 5000;
+                p.defaultRetailPrice = 6600;
+                updated = true;
+              }
+            }
+          });
+        }
+      });
+    }
+
+    if (updated) {
+      writeLocalDb(db);
+      logger.info('Database migration: Updated classic products prices to 5000/6600 successfully.');
+    }
+  } catch (e) {
+    logger.error('Failed to run database migration', { error: e.message });
+  }
+}
+
+// Run migration on startup
+migratePrices();
+
 app.get('/api/local/db', (req, res) => {
   res.json(readLocalDb());
 });
@@ -325,8 +362,8 @@ const SYSTEM_PROMPT = `Ты — дружелюбный и поддерживаю
 === КАТАЛОГ BABY SHARK ===
 
 📦 КЛАССИЧЕСКАЯ ЛИНЕЙКА
-• Закупочная цена по умолчанию: 4 900 ₸ / пачка
-• Рекомендованная цена продажи по умолчанию: 6 500 ₸ / пачка
+• Закупочная цена по умолчанию: 5 000 ₸ / пачка
+• Рекомендованная цена продажи по умолчанию: 6 600 ₸ / пачка
 • Маржа: ~1 600 ₸
 
 Подгузники Classic:

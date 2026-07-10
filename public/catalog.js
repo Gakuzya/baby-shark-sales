@@ -10,8 +10,8 @@ const SEED_CATALOG = [
     size: 'Классика | Подгузники NB (2-5 кг)',
     category: 'classic-diapers',
     notes: '70 шт. в пачке',
-    defaultPurchasePrice: 4900,
-    defaultRetailPrice: 6500,
+    defaultPurchasePrice: 5000,
+    defaultRetailPrice: 6600,
     sortOrder: 10
   },
   {
@@ -19,8 +19,8 @@ const SEED_CATALOG = [
     size: 'Классика | Подгузники S (4-8 кг)',
     category: 'classic-diapers',
     notes: '74 шт. в пачке',
-    defaultPurchasePrice: 4900,
-    defaultRetailPrice: 6500,
+    defaultPurchasePrice: 5000,
+    defaultRetailPrice: 6600,
     sortOrder: 20
   },
   {
@@ -28,8 +28,8 @@ const SEED_CATALOG = [
     size: 'Классика | Подгузники M (6-11 кг)',
     category: 'classic-diapers',
     notes: '62 шт. в пачке',
-    defaultPurchasePrice: 4900,
-    defaultRetailPrice: 6500,
+    defaultPurchasePrice: 5000,
+    defaultRetailPrice: 6600,
     sortOrder: 30
   },
   {
@@ -37,8 +37,8 @@ const SEED_CATALOG = [
     size: 'Классика | Подгузники L (9-14 кг)',
     category: 'classic-diapers',
     notes: '54 шт. в пачке',
-    defaultPurchasePrice: 4900,
-    defaultRetailPrice: 6500,
+    defaultPurchasePrice: 5000,
+    defaultRetailPrice: 6600,
     sortOrder: 40
   },
   {
@@ -46,8 +46,8 @@ const SEED_CATALOG = [
     size: 'Классика | Подгузники XL (12-20 кг)',
     category: 'classic-diapers',
     notes: '46 шт. в пачке',
-    defaultPurchasePrice: 4900,
-    defaultRetailPrice: 6500,
+    defaultPurchasePrice: 5000,
+    defaultRetailPrice: 6600,
     sortOrder: 50
   },
   {
@@ -55,8 +55,8 @@ const SEED_CATALOG = [
     size: 'Классика | Подгузники XXL (15+ кг)',
     category: 'classic-diapers',
     notes: '44 шт. в пачке',
-    defaultPurchasePrice: 4900,
-    defaultRetailPrice: 6500,
+    defaultPurchasePrice: 5000,
+    defaultRetailPrice: 6600,
     sortOrder: 60
   },
 
@@ -66,8 +66,8 @@ const SEED_CATALOG = [
     size: 'Классика | Трусики M (6-11 кг)',
     category: 'classic-pants',
     notes: '54 шт. в пачке',
-    defaultPurchasePrice: 4900,
-    defaultRetailPrice: 6500,
+    defaultPurchasePrice: 5000,
+    defaultRetailPrice: 6600,
     sortOrder: 10
   },
   {
@@ -75,8 +75,8 @@ const SEED_CATALOG = [
     size: 'Классика | Трусики L (9-14 кг)',
     category: 'classic-pants',
     notes: '50 шт. в пачке',
-    defaultPurchasePrice: 4900,
-    defaultRetailPrice: 6500,
+    defaultPurchasePrice: 5000,
+    defaultRetailPrice: 6600,
     sortOrder: 20
   },
   {
@@ -84,8 +84,8 @@ const SEED_CATALOG = [
     size: 'Классика | Трусики XL (12-20 кг)',
     category: 'classic-pants',
     notes: '46 шт. в пачке',
-    defaultPurchasePrice: 4900,
-    defaultRetailPrice: 6500,
+    defaultPurchasePrice: 5000,
+    defaultRetailPrice: 6600,
     sortOrder: 30
   },
   {
@@ -93,8 +93,8 @@ const SEED_CATALOG = [
     size: 'Классика | Трусики XXL (15+ кг)',
     category: 'classic-pants',
     notes: '44 шт. в пачке',
-    defaultPurchasePrice: 4900,
-    defaultRetailPrice: 6500,
+    defaultPurchasePrice: 5000,
+    defaultRetailPrice: 6600,
     sortOrder: 40
   },
   {
@@ -102,8 +102,8 @@ const SEED_CATALOG = [
     size: 'Классика | Трусики XXXL (18+ кг)',
     category: 'classic-pants',
     notes: '42 шт. в пачке',
-    defaultPurchasePrice: 4900,
-    defaultRetailPrice: 6500,
+    defaultPurchasePrice: 5000,
+    defaultRetailPrice: 6600,
     sortOrder: 50
   },
 

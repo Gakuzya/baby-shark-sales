@@ -167,7 +167,7 @@ app.post('/api/sales', async (req, res) => {
         if (!customer) {
           const { error: newCustErr } = await supabase
             .from('customers')
-            .insert({ name: trimmedName, debt_amount: totalAmount });
+            .insert({ user_id: userId, name: trimmedName, debt_amount: totalAmount });
           if (newCustErr) throw newCustErr;
         } else {
           const { error: custUpdErr } = await supabase
@@ -183,6 +183,7 @@ app.post('/api/sales', async (req, res) => {
       const { data: transaction, error: transError } = await supabase
         .from('transactions')
         .insert({
+          user_id: userId,
           product_id: productId,
           type: 'sale',
           quantity: qty,

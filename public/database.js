@@ -519,6 +519,13 @@ class DatabaseManager {
           user_id: this.currentUser.id
         };
         
+        // Clean undefined properties for partial updates
+        Object.keys(productData).forEach(key => {
+          if (productData[key] === undefined) {
+            delete productData[key];
+          }
+        });
+        
         let result;
         if (product.id) {
           result = await this.supabase
@@ -549,7 +556,14 @@ class DatabaseManager {
     if (product.id) {
       const idx = products.findIndex(p => p.id === product.id);
       if (idx !== -1) {
-        products[idx] = { ...products[idx], ...product };
+        // Strip undefined properties for partial updates in local storage too
+        const cleanProduct = { ...product };
+        Object.keys(cleanProduct).forEach(key => {
+          if (cleanProduct[key] === undefined) {
+            delete cleanProduct[key];
+          }
+        });
+        products[idx] = { ...products[idx], ...cleanProduct };
       }
     } else {
       product.id = 'prod_' + Math.random().toString(36).substr(2, 9);
@@ -614,32 +628,43 @@ class DatabaseManager {
   async addTransaction(transaction) {
     if (!this.currentUser) return null;
 
-    if (transaction.product_id) {
-      // Adjust product stock in DB
-      const products = await this.getProducts();
-      const product = products.find(p => p.id === transaction.product_id);
-      if (!product) return null;
+    try {
+      if (transaction.product_id) {
+        // Adjust product stock in DB
+        const products = await this.getProducts();
+        const product = products.find(p => p.id === transaction.product_id);
+        if (!product) return null;
 
-      let newStock = product.stock;
-      if (transaction.type === 'purchase') {
-        newStock += transaction.quantity;
-      } else if (transaction.type === 'sale') {
-        newStock = Math.max(0, newStock - transaction.quantity);
+        let newStock = Number(product.stock);
+        if (isNaN(newStock)) newStock = 0;
+
+        const txQty = Number(transaction.quantity);
+        if (isNaN(txQty)) throw new Error('Некорректное количество товара в операции');
+
+        if (transaction.type === 'purchase') {
+          newStock += txQty;
+        } else if (transaction.type === 'sale') {
+          newStock = Math.max(0, newStock - txQty);
+        }
+
+        // Update Product Stock
+        product.stock = newStock;
+        const saveRes = await this.saveProduct(product);
+        if (!saveRes) {
+          throw new Error('Не удалось обновить остаток товара на складе');
+        }
       }
 
-      // Update Product Stock
-      product.stock = newStock;
-      await this.saveProduct(product);
-    }
+      // Adjust Customer Debt if transaction is sale and in debt
+      if (transaction.type === 'sale' && transaction.payment_method === 'debt' && transaction.customer_name) {
+        const debtRes = await this.adjustCustomerDebt(transaction.customer_name, parseFloat(transaction.amount) || 0);
+        if (!debtRes) {
+          throw new Error('Не удалось обновить долг клиента');
+        }
+      }
 
-    // Adjust Customer Debt if transaction is sale and in debt
-    if (transaction.type === 'sale' && transaction.payment_method === 'debt' && transaction.customer_name) {
-      await this.adjustCustomerDebt(transaction.customer_name, parseFloat(transaction.amount));
-    }
-
-    // Save Transaction
-    if (this.isCloud()) {
-      try {
+      // Save Transaction
+      if (this.isCloud()) {
         const transData = {
           ...transaction,
           user_id: this.currentUser.id
@@ -653,24 +678,24 @@ class DatabaseManager {
           
         if (error) throw error;
         return data[0];
-      } catch (e) {
-        console.error('Supabase addTransaction failed', e);
-        return null;
       }
-    }
 
-    // Local Storage
-    const db = await this.getLocalDb();
-    if (!db.transactions[this.currentUser.id]) db.transactions[this.currentUser.id] = [];
-    
-    transaction.id = 'trans_' + Math.random().toString(36).substr(2, 9);
-    if (!transaction.timestamp) {
-      transaction.timestamp = new Date().toISOString();
+      // Local Storage
+      const db = await this.getLocalDb();
+      if (!db.transactions[this.currentUser.id]) db.transactions[this.currentUser.id] = [];
+      
+      transaction.id = 'trans_' + Math.random().toString(36).substr(2, 9);
+      if (!transaction.timestamp) {
+        transaction.timestamp = new Date().toISOString();
+      }
+      db.transactions[this.currentUser.id].push(transaction);
+      await this.saveLocalDb(db);
+      
+      return transaction;
+    } catch (e) {
+      console.error('addTransaction failed:', e);
+      return null;
     }
-    db.transactions[this.currentUser.id].push(transaction);
-    await this.saveLocalDb(db);
-    
-    return transaction;
   }
 
   async deleteTransaction(transactionId) {
@@ -681,75 +706,83 @@ class DatabaseManager {
     const trans = transactions.find(t => t.id === transactionId);
     if (!trans) return false;
 
-    // Reverse Stock Effect
-    if (trans.product_id) {
-      const products = await this.getProducts();
-      const product = products.find(p => p.id === trans.product_id);
-      if (product) {
-        if (trans.type === 'purchase') {
-          product.stock = Math.max(0, product.stock - trans.quantity);
-        } else if (trans.type === 'sale') {
-          product.stock += trans.quantity;
+    try {
+      // Reverse Stock Effect
+      if (trans.product_id) {
+        const products = await this.getProducts();
+        const product = products.find(p => p.id === trans.product_id);
+        if (product) {
+          const prodStock = Number(product.stock) || 0;
+          const transQty = Number(trans.quantity) || 0;
+          if (trans.type === 'purchase') {
+            product.stock = Math.max(0, prodStock - transQty);
+          } else if (trans.type === 'sale') {
+            product.stock = prodStock + transQty;
+          }
+          const saveRes = await this.saveProduct(product);
+          if (!saveRes) throw new Error('Failed to revert product stock');
         }
-        await this.saveProduct(product);
       }
-    }
 
-    // Reverse Barter/Exchange Effect (represented as EXCHANGE_JSON in customer_name)
-    if (trans.customer_name && trans.customer_name.startsWith('EXCHANGE_JSON:')) {
-      try {
+      // Reverse Barter/Exchange Effect (represented as EXCHANGE_JSON in customer_name)
+      if (trans.customer_name && trans.customer_name.startsWith('EXCHANGE_JSON:')) {
         const data = JSON.parse(trans.customer_name.substring(14));
         const products = await this.getProducts();
         
         // Reverse Give: add stock back to what we gave away
         const prodGive = products.find(p => p.id === data.give_id);
         if (prodGive) {
-          prodGive.stock += data.give_qty;
-          await this.saveProduct(prodGive);
+          const giveStock = Number(prodGive.stock) || 0;
+          const giveQty = Number(data.give_qty) || 0;
+          prodGive.stock = giveStock + giveQty;
+          const saveRes = await this.saveProduct(prodGive);
+          if (!saveRes) throw new Error('Failed to revert exchange give product stock');
         }
         
         // Reverse Get: subtract stock from what we received
         const prodGet = products.find(p => p.id === data.get_id);
         if (prodGet) {
-          prodGet.stock = Math.max(0, prodGet.stock - data.get_qty);
-          await this.saveProduct(prodGet);
+          const getStock = Number(prodGet.stock) || 0;
+          const getQty = Number(data.get_qty) || 0;
+          prodGet.stock = Math.max(0, getStock - getQty);
+          const saveRes = await this.saveProduct(prodGet);
+          if (!saveRes) throw new Error('Failed to revert exchange get product stock');
         }
-      } catch (e) {
-        console.error('Failed to reverse exchange stock on deletion', e);
       }
-    }
 
-    // Reverse Customer Debt if necessary
-    if (trans.type === 'sale' && trans.customer_name && !trans.customer_name.startsWith('EXCHANGE_JSON:')) {
-      if (trans.payment_method === 'debt') {
-        // Undoing a sale made in debt: reduce debt
-        await this.adjustCustomerDebt(trans.customer_name, -parseFloat(trans.amount));
-      } else if (!trans.product_id && (trans.payment_method === 'cash' || trans.payment_method === 'card')) {
-        // Undoing a debt payment: increase debt back
-        await this.adjustCustomerDebt(trans.customer_name, parseFloat(trans.amount));
+      // Reverse Customer Debt if necessary
+      if (trans.type === 'sale' && trans.customer_name && !trans.customer_name.startsWith('EXCHANGE_JSON:')) {
+        const transAmount = parseFloat(trans.amount) || 0;
+        if (trans.payment_method === 'debt') {
+          // Undoing a sale made in debt: reduce debt
+          const debtRes = await this.adjustCustomerDebt(trans.customer_name, -transAmount);
+          if (!debtRes) throw new Error('Failed to adjust customer debt');
+        } else if (!trans.product_id && (trans.payment_method === 'cash' || trans.payment_method === 'card')) {
+          // Undoing a debt payment: increase debt back
+          const debtRes = await this.adjustCustomerDebt(trans.customer_name, transAmount);
+          if (!debtRes) throw new Error('Failed to adjust customer debt');
+        }
       }
-    }
 
-    if (this.isCloud()) {
-      try {
+      if (this.isCloud()) {
         const { error } = await this.supabase
           .from('transactions')
           .delete()
           .eq('id', transactionId);
         if (error) throw error;
         return true;
-      } catch (e) {
-        console.error('Supabase deleteTransaction failed', e);
-        return false;
       }
-    }
 
-    // Local Storage
-    const db = await this.getLocalDb();
-    const userTransactions = db.transactions[this.currentUser.id] || [];
-    db.transactions[this.currentUser.id] = userTransactions.filter(t => t.id !== transactionId);
-    await this.saveLocalDb(db);
-    return true;
+      // Local Storage
+      const db = await this.getLocalDb();
+      const userTransactions = db.transactions[this.currentUser.id] || [];
+      db.transactions[this.currentUser.id] = userTransactions.filter(t => t.id !== transactionId);
+      await this.saveLocalDb(db);
+      return true;
+    } catch (e) {
+      console.error('deleteTransaction failed:', e);
+      return false;
+    }
   }
 
   async exchangeProducts(giveProductId, giveQty, getProductId, getQty) {
@@ -765,13 +798,19 @@ class DatabaseManager {
     if (!prodGet) {
       return { success: false, error: 'Товар "Получаем" не найден' };
     }
-    if (prodGive.stock < giveQty) {
-      return { success: false, error: `Недостаточно товара на складе для отдачи. Доступно: ${prodGive.stock} шт.` };
+
+    const giveQtyNum = Number(giveQty) || 0;
+    const getQtyNum = Number(getQty) || 0;
+    const giveStock = Number(prodGive.stock) || 0;
+    const getStock = Number(prodGet.stock) || 0;
+
+    if (giveStock < giveQtyNum) {
+      return { success: false, error: `Недостаточно товара на складе для отдачи. Доступно: ${giveStock} шт.` };
     }
 
     // Modify stock counts
-    prodGive.stock -= giveQty;
-    prodGet.stock += getQty;
+    prodGive.stock = Math.max(0, giveStock - giveQtyNum);
+    prodGet.stock = getStock + getQtyNum;
 
     const resGive = await this.saveProduct(prodGive);
     const resGet = await this.saveProduct(prodGet);
@@ -789,10 +828,10 @@ class DatabaseManager {
       payment_method: 'card',
       customer_name: 'EXCHANGE_JSON:' + JSON.stringify({
         give_id: giveProductId,
-        give_qty: giveQty,
+        give_qty: giveQtyNum,
         get_id: getProductId,
-        get_qty: getQty,
-        details: `Обмен: Отдали ${prodGive.size} x${giveQty} -> Получили ${prodGet.size} x${getQty}`
+        get_qty: getQtyNum,
+        details: `Обмен: Отдали ${prodGive.size} x${giveQtyNum} -> Получили ${prodGet.size} x${getQtyNum}`
       }),
       timestamp: new Date().toISOString()
     };

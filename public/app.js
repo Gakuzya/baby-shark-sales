@@ -574,7 +574,23 @@ function renderDashboard() {
         ? `(${t.payment_method === 'cash' ? 'Нал' : t.payment_method === 'card' ? 'Карта' : 'В долг'})`
         : '';
         
-      const time = new Date(t.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const dateVal = t.timestamp || t.created_at;
+      let time = '';
+      if (dateVal) {
+        const dateObj = new Date(dateVal);
+        if (!isNaN(dateObj.getTime())) {
+          const day = String(dateObj.getDate()).padStart(2, '0');
+          const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+          const year = dateObj.getFullYear();
+          const hours = String(dateObj.getHours()).padStart(2, '0');
+          const minutes = String(dateObj.getMinutes()).padStart(2, '0');
+          time = `${day}.${month}.${year} в ${hours}:${minutes}`;
+        } else {
+          time = 'Неизвестное время';
+        }
+      } else {
+        time = 'Неизвестное время';
+      }
 
       let iconSvg = '';
       let iconBg = '';
@@ -1227,7 +1243,6 @@ async function handleSaveProduct(e) {
     size,
     purchase_price,
     selling_price,
-    stock,
     notes,
     category,
     defaultPurchasePrice,
@@ -1237,6 +1252,8 @@ async function handleSaveProduct(e) {
 
   if (id) {
     productData.id = id;
+  } else {
+    productData.stock = stock;
   }
 
   showLoader(true);

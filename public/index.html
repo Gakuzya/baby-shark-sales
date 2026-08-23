@@ -1,17 +1,19 @@
 <!DOCTYPE html>
 <html lang="ru">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Baby Shark - Учет продаж для мам</title>
-  <meta name="description" content="Умная SaaS-система учета продаж подгузников для мам в декрете. Управляйте бизнесом со смартфона одной рукой!">
+  <meta name="description"
+    content="Умная SaaS-система учета продаж подгузников для мам в декрете. Управляйте бизнесом со смартфона одной рукой!">
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Supabase Client JS -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Custom Stylesheet -->
   <link rel="stylesheet" href="styles.css">
-  
+
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -30,6 +32,7 @@
     }
   </script>
 </head>
+
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col pb-safe">
 
   <!-- ================= GLOBAL LOADER ================= -->
@@ -41,14 +44,17 @@
   </div>
 
   <!-- ================= AUTH SCREEN ================= -->
-  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-tr from-sky-100 via-sky-50 to-blue-100">
+  <div id="auth-screen"
+    class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-tr from-sky-100 via-sky-50 to-blue-100">
     <!-- Login Section -->
-    <div id="login-section" class="w-full max-w-md bg-white rounded-4xl p-6 md:p-8 shadow-premium border border-sky-100 animate-slide-up">
+    <div id="login-section"
+      class="w-full max-w-md bg-white rounded-4xl p-6 md:p-8 shadow-premium border border-sky-100 animate-slide-up">
       <div class="text-center mb-8">
         <div class="inline-flex p-3.5 bg-sky-50 rounded-3xl text-sky-600 mb-3">
           <!-- Cute Diaper / Baby Shark Icon -->
           <svg class="w-10 h-10" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
+            <path
+              d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
           </svg>
         </div>
         <h1 class="text-2xl md:text-3xl font-extrabold text-slate-800 font-brand">Baby Shark</h1>
@@ -58,21 +64,31 @@
       <form id="login-form" class="space-y-4">
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Ваш Email</label>
-          <input type="text" id="login-email" required placeholder="name@domain.com" class="w-full px-5 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+          <input type="text" id="login-email" required placeholder="name@domain.com"
+            class="w-full px-5 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
         </div>
         <div>
           <div class="flex justify-between items-center mb-2">
             <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider">Пароль</label>
-            <button type="button" id="forgot-password-link" class="text-xs text-sky-600 font-semibold hover:underline">Забыли пароль?</button>
+            <button type="button" id="forgot-password-link"
+              class="text-xs text-sky-600 font-semibold hover:underline">Забыли пароль?</button>
           </div>
           <div class="relative">
-            <input type="password" id="login-password" required placeholder="••••••••" class="w-full px-5 py-4 pr-14 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
-            <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
-              <svg class="w-5 h-5 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            <input type="password" id="login-password" required placeholder="••••••••"
+              class="w-full px-5 py-4 pr-14 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+            <button type="button" onclick="togglePasswordVisibility('login-password', this)"
+              class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
+              <svg class="w-5 h-5 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
             </button>
           </div>
         </div>
-        <button type="submit" class="w-full py-4 text-white font-bold rounded-2xl shadow-lg baby-shark-btn-gradient transition-all mt-2">
+        <button type="submit"
+          class="w-full py-4 text-white font-bold rounded-2xl shadow-lg baby-shark-btn-gradient transition-all mt-2">
           Войти в кабинет
         </button>
       </form>
@@ -83,11 +99,13 @@
     </div>
 
     <!-- Signup Section -->
-    <div id="signup-section" class="w-full max-w-md bg-white rounded-4xl p-6 md:p-8 shadow-premium border border-sky-100 hidden animate-slide-up">
+    <div id="signup-section"
+      class="w-full max-w-md bg-white rounded-4xl p-6 md:p-8 shadow-premium border border-sky-100 hidden animate-slide-up">
       <div class="text-center mb-8">
         <div class="inline-flex p-3.5 bg-sky-50 rounded-3xl text-sky-600 mb-3">
           <svg class="w-10 h-10" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
+            <path
+              d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
           </svg>
         </div>
         <h1 class="text-2xl md:text-3xl font-extrabold text-slate-800 font-brand">Регистрация</h1>
@@ -97,27 +115,43 @@
       <form id="signup-form" class="space-y-4">
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Ваш Email</label>
-          <input type="text" id="signup-email" required placeholder="name@domain.com" class="w-full px-5 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+          <input type="text" id="signup-email" required placeholder="name@domain.com"
+            class="w-full px-5 py-4 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Пароль</label>
           <div class="relative">
-            <input type="password" id="signup-password" required placeholder="минимум 6 символов" class="w-full px-5 py-4 pr-14 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
-            <button type="button" onclick="togglePasswordVisibility('signup-password', this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
-              <svg class="w-5 h-5 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            <input type="password" id="signup-password" required placeholder="минимум 6 символов"
+              class="w-full px-5 py-4 pr-14 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+            <button type="button" onclick="togglePasswordVisibility('signup-password', this)"
+              class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
+              <svg class="w-5 h-5 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
             </button>
           </div>
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Подтвердите пароль</label>
           <div class="relative">
-            <input type="password" id="signup-confirm-password" required placeholder="••••••••" class="w-full px-5 py-4 pr-14 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
-            <button type="button" onclick="togglePasswordVisibility('signup-confirm-password', this)" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
-              <svg class="w-5 h-5 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            <input type="password" id="signup-confirm-password" required placeholder="••••••••"
+              class="w-full px-5 py-4 pr-14 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all text-sm">
+            <button type="button" onclick="togglePasswordVisibility('signup-confirm-password', this)"
+              class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
+              <svg class="w-5 h-5 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
             </button>
           </div>
         </div>
-        <button type="submit" class="w-full py-4 text-white font-bold rounded-2xl shadow-lg baby-shark-btn-gradient transition-all mt-2">
+        <button type="submit"
+          class="w-full py-4 text-white font-bold rounded-2xl shadow-lg baby-shark-btn-gradient transition-all mt-2">
           Зарегистрироваться
         </button>
       </form>
@@ -129,8 +163,10 @@
   </div>
 
   <!-- ================= ACTIVATION CODE SCREEN ================= -->
-  <div id="activation-screen" class="min-h-screen hidden items-center justify-center p-4 bg-gradient-to-tr from-sky-100 via-sky-50 to-blue-100 dark:from-slate-900 dark:to-slate-950">
-    <div class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 md:p-8 shadow-premium border border-sky-100 dark:border-slate-700 text-center space-y-6 animate-slide-up">
+  <div id="activation-screen"
+    class="min-h-screen hidden items-center justify-center p-4 bg-gradient-to-tr from-sky-100 via-sky-50 to-blue-100 dark:from-slate-900 dark:to-slate-950">
+    <div
+      class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 md:p-8 shadow-premium border border-sky-100 dark:border-slate-700 text-center space-y-6 animate-slide-up">
       <div class="inline-flex p-3.5 bg-rose-50 dark:bg-rose-950/30 text-rose-500 rounded-3xl text-2xl">
         🔑
       </div>
@@ -143,15 +179,18 @@
 
       <form id="activation-form" class="space-y-4">
         <div>
-          <input type="text" id="activation-code" required placeholder="Введите 4 символа" maxlength="4" class="w-full px-5 py-4 text-center rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-lg font-bold tracking-widest uppercase dark:text-white">
+          <input type="text" id="activation-code" required placeholder="Введите 4 символа" maxlength="4"
+            class="w-full px-5 py-4 text-center rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-lg font-bold tracking-widest uppercase dark:text-white">
         </div>
-        <button type="submit" class="w-full py-4 text-white font-bold rounded-2xl shadow-lg baby-shark-btn-gradient transition-all">
+        <button type="submit"
+          class="w-full py-4 text-white font-bold rounded-2xl shadow-lg baby-shark-btn-gradient transition-all">
           Активировать доступ
         </button>
       </form>
 
       <div class="border-t border-slate-100 dark:border-slate-700 pt-4">
-        <button id="activation-logout-btn" type="button" class="w-full py-2.5 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-xs transition-all">
+        <button id="activation-logout-btn" type="button"
+          class="w-full py-2.5 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-xs transition-all">
           Выйти из аккаунта
         </button>
       </div>
@@ -159,28 +198,35 @@
   </div>
 
   <!-- ================= EXPPIRED SUBSCRIPTION SCREEN ================= -->
-  <div id="expired-subscription-screen" class="min-h-screen hidden items-center justify-center p-4 bg-gradient-to-tr from-rose-100 via-slate-50 to-orange-100 dark:from-slate-900 dark:to-slate-950 z-[90] fixed inset-0">
-    <div class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 md:p-8 shadow-premium border border-rose-100 dark:border-slate-700 text-center space-y-6 animate-slide-up">
+  <div id="expired-subscription-screen"
+    class="min-h-screen hidden items-center justify-center p-4 bg-gradient-to-tr from-rose-100 via-slate-50 to-orange-100 dark:from-slate-900 dark:to-slate-950 z-[90] fixed inset-0">
+    <div
+      class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 md:p-8 shadow-premium border border-rose-100 dark:border-slate-700 text-center space-y-6 animate-slide-up">
       <div class="inline-flex p-3.5 bg-rose-50 dark:bg-rose-950/30 text-rose-500 rounded-3xl text-3xl">
         🦈
       </div>
       <div>
         <h2 class="text-xl md:text-2xl font-extrabold text-slate-800 dark:text-white font-brand">Подписка истекла</h2>
         <p class="text-xs text-slate-400 mt-2 leading-relaxed">
-          Ваша подписка на систему "Baby Shark" закончилась. Пожалуйста, свяжитесь с создателем платформы для продления доступа.
+          Ваша подписка на систему "Baby Shark" закончилась. Пожалуйста, свяжитесь с создателем платформы для продления
+          доступа.
         </p>
       </div>
 
-      <div class="bg-rose-50/50 dark:bg-rose-950/20 p-4 rounded-2xl border border-rose-100/50 dark:border-rose-900/30 text-center">
+      <div
+        class="bg-rose-50/50 dark:bg-rose-950/20 p-4 rounded-2xl border border-rose-100/50 dark:border-rose-900/30 text-center">
         <span class="text-xs text-rose-500 font-semibold block mb-2">Связь с разработчиком:</span>
         <div class="flex justify-center space-x-2">
-          <a href="https://t.me/gakuzya" target="_blank" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold rounded-xl transition-all">Telegram</a>
-          <a href="https://wa.me/77071234567" target="_blank" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-xl transition-all">WhatsApp</a>
+          <a href="https://t.me/gakuzya" target="_blank"
+            class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold rounded-xl transition-all">Telegram</a>
+          <a href="https://wa.me/77056687692" target="_blank"
+            class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-xl transition-all">WhatsApp</a>
         </div>
       </div>
 
       <div class="border-t border-slate-100 dark:border-slate-700 pt-4">
-        <button id="expired-logout-btn" type="button" class="w-full py-2.5 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-xs transition-all">
+        <button id="expired-logout-btn" type="button"
+          class="w-full py-2.5 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-xs transition-all">
           Выйти из аккаунта
         </button>
       </div>
@@ -189,13 +235,17 @@
 
   <!-- ================= MAIN APPLICATION ================= -->
   <div id="app-screen" class="hidden min-h-screen flex flex-col md:flex-row w-full max-w-[1400px] mx-auto">
-    
+
     <!-- 1. PC SIDEBAR NAVIGATION -->
     <aside class="hidden md:flex flex-col w-72 bg-white border-r border-slate-100 p-6 flex-shrink-0 justify-between">
       <div class="space-y-8">
         <div class="flex items-center space-x-3">
           <div class="p-2 bg-sky-50 rounded-2xl text-sky-600">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M14 12a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M14 12a2 2 0 11-4 0 2 2 0 014 0z">
+              </path>
+            </svg>
           </div>
           <div>
             <span class="font-extrabold text-xl text-slate-800 font-brand">Baby Shark</span>
@@ -204,28 +254,51 @@
         </div>
 
         <nav class="space-y-1">
-          <button data-tab="dashboard" class="nav-tab active-tab w-full flex items-center space-x-3.5 px-4 py-3.5 rounded-2xl font-bold text-sm text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition-all">
-            <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+          <button data-tab="dashboard"
+            class="nav-tab active-tab w-full flex items-center space-x-3.5 px-4 py-3.5 rounded-2xl font-bold text-sm text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition-all">
+            <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6">
+              </path>
+            </svg>
             <span>Дашборд</span>
           </button>
-          
-          <button data-tab="stock" class="nav-tab w-full flex items-center space-x-3.5 px-4 py-3.5 rounded-2xl font-bold text-sm text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition-all">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+
+          <button data-tab="stock"
+            class="nav-tab w-full flex items-center space-x-3.5 px-4 py-3.5 rounded-2xl font-bold text-sm text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition-all">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+            </svg>
             <span>Склад товаров</span>
           </button>
 
-          <button data-tab="customers" class="nav-tab w-full flex items-center space-x-3.5 px-4 py-3.5 rounded-2xl font-bold text-sm text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition-all">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+          <button data-tab="customers"
+            class="nav-tab w-full flex items-center space-x-3.5 px-4 py-3.5 rounded-2xl font-bold text-sm text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition-all">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z">
+              </path>
+            </svg>
             <span>Контакты / Долги</span>
           </button>
-          
-          <button data-tab="exchange" class="nav-tab w-full flex items-center space-x-3.5 px-4 py-3.5 rounded-2xl font-bold text-sm text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition-all">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+
+          <button data-tab="exchange"
+            class="nav-tab w-full flex items-center space-x-3.5 px-4 py-3.5 rounded-2xl font-bold text-sm text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition-all">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
+            </svg>
             <span>Обмен</span>
           </button>
-          
-          <button id="admin-nav-tab" data-tab="admin" class="nav-tab w-full hidden flex items-center space-x-3.5 px-4 py-3.5 rounded-2xl font-bold text-sm text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition-all">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"></path></svg>
+
+          <button id="admin-nav-tab" data-tab="admin"
+            class="nav-tab w-full hidden flex items-center space-x-3.5 px-4 py-3.5 rounded-2xl font-bold text-sm text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition-all">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z">
+              </path>
+            </svg>
             <span>Админка</span>
           </button>
         </nav>
@@ -236,12 +309,20 @@
         <div class="flex justify-between items-center mb-1">
           <span class="text-xs text-slate-400 font-medium">Вы вошли как:</span>
           <!-- Settings gear icon -->
-          <button id="seller-settings-btn-pc" class="text-slate-400 hover:text-sky-600 transition-colors animate-pulse" title="Настройки интерфейса">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+          <button id="seller-settings-btn-pc" class="text-slate-400 hover:text-sky-600 transition-colors animate-pulse"
+            title="Настройки интерфейса">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z">
+              </path>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+            </svg>
           </button>
         </div>
         <div id="user-email-display-pc" class="font-bold text-slate-700 truncate text-sm mb-3">user@mail.com</div>
-        <button id="logout-btn-pc" class="w-full py-2.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold rounded-2xl transition-all">
+        <button id="logout-btn-pc"
+          class="w-full py-2.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold rounded-2xl transition-all">
           Выйти
         </button>
       </div>
@@ -252,7 +333,7 @@
 
       <!-- ================= SECTION: DASHBOARD ================= -->
       <section id="dashboard-section" class="app-section space-y-6">
-        
+
         <!-- Welcome header -->
         <div class="flex justify-between items-center">
           <div>
@@ -260,7 +341,8 @@
             <p class="text-sm text-slate-400 mt-0.5">Вся бухгалтерия Baby Shark за смену</p>
           </div>
           <!-- Share report top button for PC -->
-          <button id="add-product-btn-pc" class="hidden md:flex px-5 py-3.5 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl shadow-sm text-sm font-bold items-center space-x-2 transition-all">
+          <button id="add-product-btn-pc"
+            class="hidden md:flex px-5 py-3.5 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl shadow-sm text-sm font-bold items-center space-x-2 transition-all">
             <span>+ Новый Товар</span>
           </button>
         </div>
@@ -274,7 +356,10 @@
               <div id="purchases-sum" class="text-2xl md:text-3xl font-extrabold text-slate-800 font-brand">0 ₸</div>
             </div>
             <div class="p-3.5 bg-sky-50 rounded-2xl text-sky-600">
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 13l-7 7-7-7m14-6l-7 7-7-7"></path></svg>
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 13l-7 7-7-7m14-6l-7 7-7-7">
+                </path>
+              </svg>
             </div>
           </div>
           <!-- Total Sales Card -->
@@ -284,7 +369,10 @@
               <div id="sales-sum" class="text-2xl md:text-3xl font-extrabold text-slate-800 font-brand">0 ₸</div>
             </div>
             <div class="p-3.5 bg-emerald-50 rounded-2xl text-emerald-600">
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+              </svg>
             </div>
           </div>
           <!-- Net Profit Card -->
@@ -294,7 +382,11 @@
               <div id="profit-sum" class="text-2xl md:text-3xl font-extrabold text-emerald-600 font-brand">0 ₸</div>
             </div>
             <div class="p-3.5 bg-emerald-100/50 rounded-2xl text-emerald-700">
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z">
+                </path>
+              </svg>
             </div>
           </div>
         </div>
@@ -307,41 +399,55 @@
           <div class="grid grid-cols-3 gap-2.5 md:gap-4">
             <!-- Cash -->
             <div class="bg-slate-50 p-4 rounded-2xl text-center border border-slate-100">
-              <span class="text-[10px] md:text-xs text-slate-400 font-bold uppercase tracking-wider block mb-1">Наличные</span>
+              <span
+                class="text-[10px] md:text-xs text-slate-400 font-bold uppercase tracking-wider block mb-1">Наличные</span>
               <div id="cash-register-stat" class="font-extrabold text-slate-700 text-sm md:text-lg">0 ₸</div>
             </div>
             <!-- Card -->
             <div class="bg-slate-50 p-4 rounded-2xl text-center border border-slate-100">
-              <span class="text-[10px] md:text-xs text-slate-400 font-bold uppercase tracking-wider block mb-1">Карта</span>
+              <span
+                class="text-[10px] md:text-xs text-slate-400 font-bold uppercase tracking-wider block mb-1">Карта</span>
               <div id="card-register-stat" class="font-extrabold text-slate-700 text-sm md:text-lg">0 ₸</div>
             </div>
             <!-- In Debt -->
             <div class="bg-rose-50/50 p-4 rounded-2xl text-center border border-rose-100/50">
-              <span class="text-[10px] md:text-xs text-rose-400 font-bold uppercase tracking-wider block mb-1">В долг</span>
+              <span class="text-[10px] md:text-xs text-rose-400 font-bold uppercase tracking-wider block mb-1">В
+                долг</span>
               <div id="debt-register-stat" class="font-extrabold text-rose-700 text-sm md:text-lg">0 ₸</div>
             </div>
           </div>
         </div>
 
         <!-- Shift Report Action -->
-        <div class="bg-gradient-to-r from-sky-50 to-sky-100/50 rounded-3xl p-5 border border-sky-100 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div
+          class="bg-gradient-to-r from-sky-50 to-sky-100/50 rounded-3xl p-5 border border-sky-100 flex flex-col md:flex-row justify-between items-center gap-4">
           <div class="text-center md:text-left">
             <h4 class="font-extrabold text-sky-950 text-base font-brand">Готовый отчет для WhatsApp и Telegram</h4>
-            <p class="text-xs text-slate-500 mt-0.5">Сформируйте текстовую сводку за смену и отправьте в мессенджеры в один клик.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Сформируйте текстовую сводку за смену и отправьте в мессенджеры в
+              один клик.</p>
           </div>
-          <button id="generate-report-btn" class="w-full md:w-auto px-6 py-4 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl shadow-md text-sm transition-all text-center flex items-center justify-center space-x-2 active:scale-95">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 10.742l-2.684 2.684 2.684 2.684m8-5.368l2.684-2.684-2.684-2.684m-8 5.368h8M8 5.143v1.857M12 5.143v1.857M16 5.143v1.857M3 12h18M3 19h18"></path></svg>
+          <button id="generate-report-btn"
+            class="w-full md:w-auto px-6 py-4 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl shadow-md text-sm transition-all text-center flex items-center justify-center space-x-2 active:scale-95">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M8.684 10.742l-2.684 2.684 2.684 2.684m8-5.368l2.684-2.684-2.684-2.684m-8 5.368h8M8 5.143v1.857M12 5.143v1.857M16 5.143v1.857M3 12h18M3 19h18">
+              </path>
+            </svg>
             <span>Сформировать отчет за смену</span>
           </button>
         </div>
 
         <!-- Month Reset Action -->
-        <div class="bg-gradient-to-r from-slate-100 via-slate-50 to-blue-50 dark:from-slate-800 dark:to-slate-900 rounded-3xl p-5 border border-slate-200 dark:border-slate-700 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div
+          class="bg-gradient-to-r from-slate-100 via-slate-50 to-blue-50 dark:from-slate-800 dark:to-slate-900 rounded-3xl p-5 border border-slate-200 dark:border-slate-700 flex flex-col md:flex-row justify-between items-center gap-4">
           <div class="text-center md:text-left">
-            <h4 class="font-extrabold text-slate-900 dark:text-white text-base font-brand">Начало нового месяца (Сброс кассы)</h4>
-            <p class="text-xs text-slate-400 mt-0.5">Подведите итоги месяца, сгенерируйте итоговый отчет и обнулите финансовые счетчики кассы. Товарные остатки и долги останутся без изменений.</p>
+            <h4 class="font-extrabold text-slate-900 dark:text-white text-base font-brand">Начало нового месяца (Сброс
+              кассы)</h4>
+            <p class="text-xs text-slate-400 mt-0.5">Подведите итоги месяца, сгенерируйте итоговый отчет и обнулите
+              финансовые счетчики кассы. Товарные остатки и долги останутся без изменений.</p>
           </div>
-          <button id="close-month-btn" class="w-full md:w-auto px-6 py-4 bg-slate-800 hover:bg-slate-900 dark:bg-sky-600 dark:hover:bg-sky-700 text-white font-bold rounded-2xl shadow-md text-sm transition-all text-center flex items-center justify-center space-x-2 active:scale-95 shrink-0">
+          <button id="close-month-btn"
+            class="w-full md:w-auto px-6 py-4 bg-slate-800 hover:bg-slate-900 dark:bg-sky-600 dark:hover:bg-sky-700 text-white font-bold rounded-2xl shadow-md text-sm transition-all text-center flex items-center justify-center space-x-2 active:scale-95 shrink-0">
             <span>📊 Завершить месяц</span>
           </button>
         </div>
@@ -358,13 +464,14 @@
 
       <!-- ================= SECTION: WAREHOUSE (STOCK) ================= -->
       <section id="stock-section" class="app-section hidden space-y-6">
-        
+
         <div class="flex justify-between items-center">
           <div>
             <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800 font-brand">Склад товаров</h2>
             <p class="text-sm text-slate-400 mt-0.5">Управляйте товарным остатком и ценами</p>
           </div>
-          <button id="add-product-btn" class="px-4 py-3 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl shadow-sm text-xs md:text-sm font-bold flex items-center space-x-2 transition-all active:scale-95">
+          <button id="add-product-btn"
+            class="px-4 py-3 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl shadow-sm text-xs md:text-sm font-bold flex items-center space-x-2 transition-all active:scale-95">
             <span>+ Новый Товар</span>
           </button>
         </div>
@@ -380,10 +487,12 @@
       <section id="customers-section" class="app-section hidden space-y-6">
         <div class="flex justify-between items-center">
           <div>
-            <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800 dark:text-white font-brand">Должники и Контакты</h2>
+            <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800 dark:text-white font-brand">Должники и
+              Контакты</h2>
             <p class="text-sm text-slate-400 mt-0.5">Список клиентов, взявших подгузники в долг</p>
           </div>
-          <button id="add-customer-btn" type="button" class="px-4 py-3 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl shadow-sm text-xs md:text-sm font-bold flex items-center space-x-2 transition-all active:scale-95">
+          <button id="add-customer-btn" type="button"
+            class="px-4 py-3 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl shadow-sm text-xs md:text-sm font-bold flex items-center space-x-2 transition-all active:scale-95">
             <span>+ Добавить должника</span>
           </button>
         </div>
@@ -412,16 +521,23 @@
 
         <!-- Admin Sub-Tabs Navigation -->
         <div class="flex space-x-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-2xl">
-          <button id="admin-tab-sellers" onclick="switchAdminTab('sellers')" class="admin-sub-tab flex-1 py-2.5 px-3 text-xs font-bold rounded-xl bg-white dark:bg-slate-800 text-sky-600 shadow-sm transition-all">👥 Продавцы</button>
-          <button id="admin-tab-codes" onclick="switchAdminTab('codes')" class="admin-sub-tab flex-1 py-2.5 px-3 text-xs font-bold rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-700 transition-all">🔑 Коды доступа</button>
-          <button id="admin-tab-history" onclick="switchAdminTab('history')" class="admin-sub-tab flex-1 py-2.5 px-3 text-xs font-bold rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-700 transition-all">📋 История входов</button>
+          <button id="admin-tab-sellers" onclick="switchAdminTab('sellers')"
+            class="admin-sub-tab flex-1 py-2.5 px-3 text-xs font-bold rounded-xl bg-white dark:bg-slate-800 text-sky-600 shadow-sm transition-all">👥
+            Продавцы</button>
+          <button id="admin-tab-codes" onclick="switchAdminTab('codes')"
+            class="admin-sub-tab flex-1 py-2.5 px-3 text-xs font-bold rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-700 transition-all">🔑
+            Коды доступа</button>
+          <button id="admin-tab-history" onclick="switchAdminTab('history')"
+            class="admin-sub-tab flex-1 py-2.5 px-3 text-xs font-bold rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-700 transition-all">📋
+            История входов</button>
         </div>
 
 
         <!-- TAB: SELLERS (default) -->
         <div id="admin-panel-sellers" class="space-y-6">
           <!-- Admin Users Directory & Subscriptions Management -->
-          <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+          <div
+            class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
             <div class="flex flex-wrap justify-between items-center gap-2">
               <div>
                 <h3 class="font-bold text-slate-800 dark:text-white text-base">Управление подписками продавцов</h3>
@@ -431,7 +547,8 @@
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs md:text-sm">
                 <thead>
-                  <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
+                  <tr
+                    class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
                     <th class="py-3 px-2">Продавец</th>
                     <th class="py-3 px-2">Код</th>
                     <th class="py-3 px-2">Статус</th>
@@ -441,7 +558,8 @@
                     <th class="py-3 px-2">Удалить</th>
                   </tr>
                 </thead>
-                <tbody id="admin-users-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
+                <tbody id="admin-users-list"
+                  class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
                   <!-- Loaded dynamically in app.js -->
                 </tbody>
               </table>
@@ -449,7 +567,8 @@
           </div>
 
           <!-- Seller Stats Table Card -->
-          <div id="admin-sellers-stats-card" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+          <div id="admin-sellers-stats-card"
+            class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
             <div>
               <h3 class="font-bold text-slate-800 dark:text-white text-base">Статистика по продавцам</h3>
               <p class="text-xs text-slate-400 mt-0.5">Сводные показатели продаж, прибыли и долгов.</p>
@@ -457,7 +576,8 @@
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs md:text-sm">
                 <thead>
-                  <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
+                  <tr
+                    class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
                     <th class="py-3 px-2">Продавец</th>
                     <th class="py-3 px-2">Продажи</th>
                     <th class="py-3 px-2">Прибыль</th>
@@ -465,7 +585,8 @@
                     <th class="py-3 px-2">Пачек</th>
                   </tr>
                 </thead>
-                <tbody id="admin-sellers-stats-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
+                <tbody id="admin-sellers-stats-list"
+                  class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
                   <!-- Loaded dynamically -->
                 </tbody>
               </table>
@@ -476,7 +597,8 @@
         <!-- TAB: CODES -->
         <div id="admin-panel-codes" class="space-y-6 hidden">
           <!-- Supabase Cloud Config Form -->
-          <div id="admin-supabase-config" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+          <div id="admin-supabase-config"
+            class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
             <div class="flex justify-between items-start">
               <div>
                 <h3 class="font-bold text-slate-800 dark:text-white text-base">Интеграция с Supabase (Облако)</h3>
@@ -487,44 +609,59 @@
             <form id="supabase-config-form" class="space-y-4 pt-2">
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Supabase Project URL</label>
-                  <input type="text" id="supabase-url" placeholder="https://xxxxxx.supabase.co" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm dark:text-white">
+                  <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Supabase Project
+                    URL</label>
+                  <input type="text" id="supabase-url" placeholder="https://xxxxxx.supabase.co"
+                    class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm dark:text-white">
                 </div>
                 <div>
-                  <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Supabase Anon Key</label>
-                  <input type="password" id="supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm dark:text-white">
+                  <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Supabase Anon
+                    Key</label>
+                  <input type="password" id="supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                    class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm dark:text-white">
                 </div>
               </div>
               <div class="flex flex-col sm:flex-row gap-3 pt-2">
-                <button type="submit" class="flex-1 py-3 px-5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all text-center">Сохранить настройки</button>
-                <button type="button" id="sync-db-btn" class="flex-1 py-3 px-5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold border border-emerald-100 rounded-2xl text-sm transition-all text-center hidden">☁️ Выгрузить данные в облако</button>
+                <button type="submit"
+                  class="flex-1 py-3 px-5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all text-center">Сохранить
+                  настройки</button>
+                <button type="button" id="sync-db-btn"
+                  class="flex-1 py-3 px-5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold border border-emerald-100 rounded-2xl text-sm transition-all text-center hidden">☁️
+                  Выгрузить данные в облако</button>
               </div>
             </form>
             <div id="supabase-details"></div>
           </div>
 
           <!-- Seller Codes Management -->
-          <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+          <div
+            class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
             <div class="flex flex-wrap justify-between items-center gap-2">
               <div>
                 <h3 class="font-bold text-slate-800 dark:text-white text-base">Коды доступа для продавцов</h3>
                 <p class="text-xs text-slate-400 mt-0.5">Создавайте 4-значные коды для регистрации продавцов.</p>
               </div>
               <div class="flex items-center space-x-2">
-                <button id="admin-mass-delete-codes-btn" type="button" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold border border-rose-100 rounded-2xl text-xs md:text-sm transition-all active:scale-95">🗑️ Очистить неиспользованные</button>
-                <select id="admin-code-duration-select" class="px-2.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold text-xs md:text-sm focus:outline-none focus:border-sky-500 transition-all cursor-pointer">
+                <button id="admin-mass-delete-codes-btn" type="button"
+                  class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold border border-rose-100 rounded-2xl text-xs md:text-sm transition-all active:scale-95">🗑️
+                  Очистить неиспользованные</button>
+                <select id="admin-code-duration-select"
+                  class="px-2.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold text-xs md:text-sm focus:outline-none focus:border-sky-500 transition-all cursor-pointer">
                   <option value="1">1 сутки</option>
                   <option value="2">2 суток</option>
                   <option value="3">3 суток</option>
                   <option value="30" selected>30 дней</option>
                 </select>
-                <button id="admin-generate-code-btn" type="button" class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-xs md:text-sm transition-all active:scale-95">+ Сгенерировать код</button>
+                <button id="admin-generate-code-btn" type="button"
+                  class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-xs md:text-sm transition-all active:scale-95">+
+                  Сгенерировать код</button>
               </div>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs md:text-sm">
                 <thead>
-                  <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
+                  <tr
+                    class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
                     <th class="py-3 px-2">Код доступа</th>
                     <th class="py-3 px-2">Срок</th>
                     <th class="py-3 px-2">Статус</th>
@@ -533,7 +670,8 @@
                     <th class="py-3 px-2">Действие</th>
                   </tr>
                 </thead>
-                <tbody id="admin-codes-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300">
+                <tbody id="admin-codes-list"
+                  class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300">
                   <!-- Loaded dynamically -->
                 </tbody>
               </table>
@@ -543,7 +681,8 @@
 
         <!-- TAB: LOGIN HISTORY -->
         <div id="admin-panel-history" class="space-y-6 hidden">
-          <div id="admin-activity-logs-card" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
+          <div id="admin-activity-logs-card"
+            class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-4">
             <div>
               <h3 class="font-bold text-slate-800 dark:text-white text-base">История входов и выходов</h3>
               <p class="text-xs text-slate-400 mt-0.5">Лог посещений системы пользователями (авторизация и выход).</p>
@@ -551,13 +690,15 @@
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs md:text-sm">
                 <thead>
-                  <tr class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
+                  <tr
+                    class="border-b border-slate-100 dark:border-slate-700 text-slate-400 uppercase tracking-wider font-bold">
                     <th class="py-3 px-2">Пользователь</th>
                     <th class="py-3 px-2">Действие</th>
                     <th class="py-3 px-2">Время</th>
                   </tr>
                 </thead>
-                <tbody id="admin-activity-logs-list" class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
+                <tbody id="admin-activity-logs-list"
+                  class="divide-y divide-slate-100 dark:divide-slate-700 text-slate-700 dark:text-slate-300 font-medium">
                   <!-- Loaded dynamically -->
                 </tbody>
               </table>
@@ -567,80 +708,114 @@
 
         <!-- KPI Stats (hidden for system admin, shown for others) -->
         <div id="admin-kpi-stats" class="grid grid-cols-1 md:grid-cols-4 gap-4 hidden">
-          <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
+          <div
+            class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
             <div>
-              <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Глобальные продажи</span>
-              <div id="admin-total-sales" class="text-xl md:text-2xl font-extrabold text-slate-800 dark:text-white font-brand">0 ₸</div>
+              <span
+                class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Глобальные
+                продажи</span>
+              <div id="admin-total-sales"
+                class="text-xl md:text-2xl font-extrabold text-slate-800 dark:text-white font-brand">0 ₸</div>
             </div>
-            <div class="p-3.5 bg-emerald-50 dark:bg-emerald-900/30 rounded-2xl text-emerald-600 dark:text-emerald-400">💵</div>
+            <div class="p-3.5 bg-emerald-50 dark:bg-emerald-900/30 rounded-2xl text-emerald-600 dark:text-emerald-400">
+              💵</div>
           </div>
-          <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
+          <div
+            class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
             <div>
-              <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Глобальные закупы</span>
-              <div id="admin-total-purchases" class="text-xl md:text-2xl font-extrabold text-slate-800 dark:text-white font-brand">0 ₸</div>
+              <span
+                class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Глобальные
+                закупы</span>
+              <div id="admin-total-purchases"
+                class="text-xl md:text-2xl font-extrabold text-slate-800 dark:text-white font-brand">0 ₸</div>
             </div>
             <div class="p-3.5 bg-sky-50 dark:bg-sky-900/30 rounded-2xl text-sky-600 dark:text-sky-400">📦</div>
           </div>
-          <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
+          <div
+            class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
             <div>
-              <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Общая чистая прибыль</span>
-              <div id="admin-total-profit" class="text-xl md:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-brand">0 ₸</div>
+              <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Общая
+                чистая прибыль</span>
+              <div id="admin-total-profit"
+                class="text-xl md:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-brand">0 ₸</div>
             </div>
-            <div class="p-3.5 bg-emerald-100/50 dark:bg-emerald-900/50 rounded-2xl text-emerald-700 dark:text-emerald-300">📈</div>
+            <div
+              class="p-3.5 bg-emerald-100/50 dark:bg-emerald-900/50 rounded-2xl text-emerald-700 dark:text-emerald-300">
+              📈</div>
           </div>
-          <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
+          <div
+            class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-100 dark:border-slate-700 shadow-soft flex items-center justify-between">
             <div>
-              <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Всего продавцов</span>
-              <div id="admin-total-sellers" class="text-xl md:text-2xl font-extrabold text-slate-800 dark:text-white font-brand">0</div>
+              <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Всего
+                продавцов</span>
+              <div id="admin-total-sellers"
+                class="text-xl md:text-2xl font-extrabold text-slate-800 dark:text-white font-brand">0</div>
             </div>
-            <div class="p-3.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-2xl text-indigo-600 dark:text-indigo-400">👥</div>
+            <div class="p-3.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-2xl text-indigo-600 dark:text-indigo-400">👥
+            </div>
           </div>
         </div>
       </section>
       <section id="exchange-section" class="app-section hidden space-y-6">
         <div>
-          <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800 dark:text-white font-brand">Обмен товара (Бартер)</h2>
-          <p class="text-sm text-slate-400 mt-0.5">Списание одного товара и начисление другого без изменения финансов</p>
+          <h2 class="text-2xl md:text-3xl font-extrabold text-slate-800 dark:text-white font-brand">Обмен товара
+            (Бартер)</h2>
+          <p class="text-sm text-slate-400 mt-0.5">Списание одного товара и начисление другого без изменения финансов
+          </p>
         </div>
 
-        <form id="exchange-form" class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-6">
+        <form id="exchange-form"
+          class="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-100 dark:border-slate-700 shadow-soft space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Block 1: Отдаем -->
-            <div class="bg-rose-50/30 dark:bg-rose-950/10 p-5 rounded-3xl border border-rose-100/40 dark:border-rose-900/20 space-y-4">
-              <h3 class="font-extrabold text-rose-800 dark:text-rose-400 text-base font-brand flex items-center space-x-2">
+            <div
+              class="bg-rose-50/30 dark:bg-rose-950/10 p-5 rounded-3xl border border-rose-100/40 dark:border-rose-900/20 space-y-4">
+              <h3
+                class="font-extrabold text-rose-800 dark:text-rose-400 text-base font-brand flex items-center space-x-2">
                 <span>📤 Отдаем (Списание)</span>
               </h3>
               <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Выберите товар со склада</label>
-                <select id="exchange-give-product" required class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Выберите товар со
+                  склада</label>
+                <select id="exchange-give-product" required
+                  class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
                   <!-- Loaded dynamically -->
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Количество пачек</label>
-                <input type="number" id="exchange-give-qty" required min="1" value="1" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Количество
+                  пачек</label>
+                <input type="number" id="exchange-give-qty" required min="1" value="1"
+                  class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
               </div>
             </div>
 
             <!-- Block 2: Получаем -->
-            <div class="bg-emerald-50/30 dark:bg-emerald-950/10 p-5 rounded-3xl border border-emerald-100/40 dark:border-emerald-900/20 space-y-4">
-              <h3 class="font-extrabold text-emerald-800 dark:text-emerald-400 text-base font-brand flex items-center space-x-2">
+            <div
+              class="bg-emerald-50/30 dark:bg-emerald-950/10 p-5 rounded-3xl border border-emerald-100/40 dark:border-emerald-900/20 space-y-4">
+              <h3
+                class="font-extrabold text-emerald-800 dark:text-emerald-400 text-base font-brand flex items-center space-x-2">
                 <span>📥 Получаем (Начисление)</span>
               </h3>
               <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Выберите товар со склада</label>
-                <select id="exchange-get-product" required class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Выберите товар со
+                  склада</label>
+                <select id="exchange-get-product" required
+                  class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
                   <!-- Loaded dynamically -->
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Количество пачек</label>
-                <input type="number" id="exchange-get-qty" required min="1" value="1" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Количество
+                  пачек</label>
+                <input type="number" id="exchange-get-qty" required min="1" value="1"
+                  class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
               </div>
             </div>
           </div>
 
-          <button type="submit" class="w-full py-4 text-white font-bold rounded-2xl shadow-lg baby-shark-btn-gradient transition-all flex items-center justify-center space-x-2">
+          <button type="submit"
+            class="w-full py-4 text-white font-bold rounded-2xl shadow-lg baby-shark-btn-gradient transition-all flex items-center justify-center space-x-2">
             🔄 Совершить обмен товара
           </button>
         </form>
@@ -648,34 +823,65 @@
     </main>
 
     <!-- 3. MOBILE BOTTOM NAVIGATION BAR -->
-    <nav class="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-white/80 backdrop-blur-md border-t border-slate-100 flex items-center justify-around z-40 px-2 pb-safe">
-      <button data-tab="dashboard" class="nav-tab active-tab flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+    <nav
+      class="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-white/80 backdrop-blur-md border-t border-slate-100 flex items-center justify-around z-40 px-2 pb-safe">
+      <button data-tab="dashboard"
+        class="nav-tab active-tab flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6">
+          </path>
+        </svg>
         <span class="text-[9px] font-bold mt-0.5">Смена</span>
       </button>
 
-      <button data-tab="stock" class="nav-tab flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+      <button data-tab="stock"
+        class="nav-tab flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+        </svg>
         <span class="text-[9px] font-bold mt-0.5">Склад</span>
       </button>
 
-      <button data-tab="customers" class="nav-tab flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+      <button data-tab="customers"
+        class="nav-tab flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z">
+          </path>
+        </svg>
         <span class="text-[9px] font-bold mt-0.5">Долги</span>
       </button>
 
-      <button data-tab="exchange" class="nav-tab flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+      <button data-tab="exchange"
+        class="nav-tab flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
+        </svg>
         <span class="text-[9px] font-bold mt-0.5">Обмен</span>
       </button>
 
-      <button id="seller-settings-btn-mobile" class="flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+      <button id="seller-settings-btn-mobile"
+        class="flex flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z">
+          </path>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z">
+          </path>
+        </svg>
         <span class="text-[9px] font-bold mt-0.5">Опции</span>
       </button>
 
-      <button id="admin-nav-tab-mobile" data-tab="admin" class="nav-tab hidden flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"></path></svg>
+      <button id="admin-nav-tab-mobile" data-tab="admin"
+        class="nav-tab hidden flex-col items-center justify-center w-16 h-full text-slate-400 transition-all">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z">
+          </path>
+        </svg>
         <span class="text-[9px] font-bold mt-0.5">Админ</span>
       </button>
     </nav>
@@ -685,24 +891,32 @@
   <!-- ======================================================= -->
   <!-- MODAL: ADD / EDIT PRODUCT -->
   <!-- ======================================================= -->
-  <div id="product-modal" class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 shadow-2xl border border-slate-100 dark:border-slate-700 flex flex-col max-h-[90vh] animate-slide-up">
+  <div id="product-modal"
+    class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div
+      class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 shadow-2xl border border-slate-100 dark:border-slate-700 flex flex-col max-h-[90vh] animate-slide-up">
       <div class="flex justify-between items-center mb-5 border-b border-slate-100 dark:border-slate-700 pb-3">
-        <h3 id="product-modal-title" class="font-extrabold text-slate-800 dark:text-white text-lg md:text-xl font-brand">Новый Товар</h3>
-        <button onclick="closeModal()" class="p-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        <h3 id="product-modal-title"
+          class="font-extrabold text-slate-800 dark:text-white text-lg md:text-xl font-brand">Новый Товар</h3>
+        <button onclick="closeModal()"
+          class="p-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
         </button>
       </div>
 
       <form id="product-form" class="space-y-4 overflow-y-auto pr-1 flex-grow">
         <input type="hidden" id="prod-id">
-        
+
         <!-- Mode tabs (Catalog vs Manual) - only visible on creation -->
         <div id="prod-mode-container" class="flex p-1 bg-slate-100 dark:bg-slate-900 rounded-2xl mb-2">
-          <button type="button" id="prod-mode-catalog-btn" class="flex-1 py-2 text-center text-xs font-bold rounded-xl transition-all bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-400 shadow-sm">
+          <button type="button" id="prod-mode-catalog-btn"
+            class="flex-1 py-2 text-center text-xs font-bold rounded-xl transition-all bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-400 shadow-sm">
             Из каталога
           </button>
-          <button type="button" id="prod-mode-manual-btn" class="flex-1 py-2 text-center text-xs font-bold rounded-xl transition-all text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+          <button type="button" id="prod-mode-manual-btn"
+            class="flex-1 py-2 text-center text-xs font-bold rounded-xl transition-all text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
             Вручную
           </button>
         </div>
@@ -711,7 +925,8 @@
         <div id="prod-catalog-fields" class="space-y-4">
           <div>
             <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Категория</label>
-            <select id="prod-catalog-category" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+            <select id="prod-catalog-category"
+              class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
               <option value="classic">🍼 Классика</option>
               <option value="premium">⭐ Премиум</option>
               <option value="chemistry">🧴 Бытовая химия</option>
@@ -721,18 +936,22 @@
           <div id="prod-catalog-type-container">
             <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Тип товара</label>
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="prod-catalog-type-diapers" class="prod-catalog-type-btn py-2.5 border border-sky-600 bg-sky-50 text-sky-700 dark:border-sky-600 dark:bg-sky-950/40 dark:text-sky-400 rounded-2xl text-xs font-bold transition-all text-center">
+              <button type="button" id="prod-catalog-type-diapers"
+                class="prod-catalog-type-btn py-2.5 border border-sky-600 bg-sky-50 text-sky-700 dark:border-sky-600 dark:bg-sky-950/40 dark:text-sky-400 rounded-2xl text-xs font-bold transition-all text-center">
                 Подгузники
               </button>
-              <button type="button" id="prod-catalog-type-pants" class="prod-catalog-type-btn py-2.5 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 rounded-2xl text-xs font-bold transition-all text-center">
+              <button type="button" id="prod-catalog-type-pants"
+                class="prod-catalog-type-btn py-2.5 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 rounded-2xl text-xs font-bold transition-all text-center">
                 Трусики
               </button>
             </div>
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Выберите товар / размер</label>
-            <select id="prod-catalog-sku" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Выберите товар /
+              размер</label>
+            <select id="prod-catalog-sku"
+              class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
               <!-- Loaded dynamically -->
             </select>
           </div>
@@ -741,12 +960,16 @@
         <!-- Mode: Manual entry UI -->
         <div id="prod-manual-fields" class="space-y-4 hidden">
           <div>
-            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Размер и описание</label>
-            <input type="text" id="prod-size" placeholder="например: Классика | Подгузники NB (2-5 кг) или Детское мыло" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Размер и
+              описание</label>
+            <input type="text" id="prod-size" placeholder="например: Классика | Подгузники NB (2-5 кг) или Детское мыло"
+              class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Категория на складе</label>
-            <select id="prod-manual-category" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Категория на
+              складе</label>
+            <select id="prod-manual-category"
+              class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
               <option value="classic-diapers">Классика - Подгузники</option>
               <option value="classic-pants">Классика - Трусики</option>
               <option value="premium-diapers">Премиум - Подгузники</option>
@@ -759,30 +982,40 @@
         <!-- Shared fields (always visible) -->
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Цена закупа (пачка)</label>
-            <input type="number" id="prod-purchase-price" required placeholder="₸" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Цена закупа
+              (пачка)</label>
+            <input type="number" id="prod-purchase-price" required placeholder="₸"
+              class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Цена продажи (пачка)</label>
-            <input type="number" id="prod-selling-price" required placeholder="₸" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Цена продажи
+              (пачка)</label>
+            <input type="number" id="prod-selling-price" required placeholder="₸"
+              class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
           </div>
         </div>
 
         <div id="prod-stock-container">
-          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Начальный остаток (пачек)</label>
-          <input type="number" id="prod-stock" value="0" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Начальный остаток
+            (пачек)</label>
+          <input type="number" id="prod-stock" value="0"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Заметки (необязательно)</label>
-          <textarea id="prod-notes" placeholder="Особенности упаковки, количество штук в пачке..." rows="2" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm dark:text-white"></textarea>
+          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Заметки
+            (необязательно)</label>
+          <textarea id="prod-notes" placeholder="Особенности упаковки, количество штук в пачке..." rows="2"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm dark:text-white"></textarea>
         </div>
 
         <div class="flex space-x-3 pt-3 border-t border-slate-100 dark:border-slate-700">
-          <button type="button" id="prod-cancel-btn" class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
+          <button type="button" id="prod-cancel-btn"
+            class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
             Отмена
           </button>
-          <button type="submit" class="flex-1 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
+          <button type="submit"
+            class="flex-1 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
             Сохранить товар
           </button>
         </div>
@@ -793,12 +1026,18 @@
   <!-- ======================================================= -->
   <!-- MODAL: TRANSACTION (PURCHASE / SALE) -->
   <!-- ======================================================= -->
-  <div id="transaction-modal" class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white rounded-4xl p-6 shadow-2xl border border-slate-100 flex flex-col max-h-[90vh] animate-slide-up">
+  <div id="transaction-modal"
+    class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div
+      class="w-full max-w-md bg-white rounded-4xl p-6 shadow-2xl border border-slate-100 flex flex-col max-h-[90vh] animate-slide-up">
       <div class="flex justify-between items-center mb-4 border-b border-slate-100 pb-3">
-        <h3 id="trans-modal-title" class="font-extrabold text-slate-800 text-lg md:text-xl font-brand">Оформить операцию</h3>
-        <button onclick="closeModal()" class="p-2 hover:bg-slate-50 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        <h3 id="trans-modal-title" class="font-extrabold text-slate-800 text-lg md:text-xl font-brand">Оформить операцию
+        </h3>
+        <button onclick="closeModal()"
+          class="p-2 hover:bg-slate-50 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
         </button>
       </div>
 
@@ -818,17 +1057,23 @@
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Количество пачек</label>
           <div class="flex space-x-2">
-            <button type="button" id="qty-minus-1" class="w-12 h-12 bg-slate-50 border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-700 font-bold rounded-xl flex items-center justify-center text-lg">-1</button>
-            <input type="number" id="trans-qty" required value="1" min="1" class="flex-grow text-center h-12 rounded-xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all font-bold text-lg">
-            <button type="button" id="qty-plus-1" class="w-12 h-12 bg-slate-50 border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-700 font-bold rounded-xl flex items-center justify-center text-lg">+1</button>
-            <button type="button" id="qty-plus-5" class="w-12 h-12 bg-sky-50 border border-sky-100 hover:bg-sky-100 active:scale-95 text-sky-700 font-bold rounded-xl flex items-center justify-center text-lg">+5</button>
+            <button type="button" id="qty-minus-1"
+              class="w-12 h-12 bg-slate-50 border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-700 font-bold rounded-xl flex items-center justify-center text-lg">-1</button>
+            <input type="number" id="trans-qty" required value="1" min="1"
+              class="flex-grow text-center h-12 rounded-xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all font-bold text-lg">
+            <button type="button" id="qty-plus-1"
+              class="w-12 h-12 bg-slate-50 border border-slate-200 hover:bg-slate-100 active:scale-95 text-slate-700 font-bold rounded-xl flex items-center justify-center text-lg">+1</button>
+            <button type="button" id="qty-plus-5"
+              class="w-12 h-12 bg-sky-50 border border-sky-100 hover:bg-sky-100 active:scale-95 text-sky-700 font-bold rounded-xl flex items-center justify-center text-lg">+5</button>
           </div>
         </div>
 
         <!-- Custom Price field (filled automatically but editable) -->
         <div>
-          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Цена за 1 пачку (₸)</label>
-          <input type="number" id="trans-price" required class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all font-bold text-sm">
+          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Цена за 1 пачку
+            (₸)</label>
+          <input type="number" id="trans-price" required
+            class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none transition-all font-bold text-sm">
         </div>
 
         <!-- Sale only: Payment Method selectors -->
@@ -836,13 +1081,16 @@
           <div>
             <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Способ оплаты</label>
             <div class="grid grid-cols-3 gap-2">
-              <button type="button" data-method="cash" class="pay-method-btn py-3 border border-slate-200 hover:bg-slate-50 rounded-2xl text-xs font-bold transition-all text-center flex items-center justify-center space-x-1">
+              <button type="button" data-method="cash"
+                class="pay-method-btn py-3 border border-slate-200 hover:bg-slate-50 rounded-2xl text-xs font-bold transition-all text-center flex items-center justify-center space-x-1">
                 <span>💵 Нал</span>
               </button>
-              <button type="button" data-method="card" class="pay-method-btn py-3 border border-sky-600 bg-sky-50 text-sky-700 rounded-2xl text-xs font-bold transition-all text-center flex items-center justify-center space-x-1">
+              <button type="button" data-method="card"
+                class="pay-method-btn py-3 border border-sky-600 bg-sky-50 text-sky-700 rounded-2xl text-xs font-bold transition-all text-center flex items-center justify-center space-x-1">
                 <span>💳 Карта</span>
               </button>
-              <button type="button" data-method="debt" class="pay-method-btn py-3 border border-slate-200 hover:bg-slate-50 rounded-2xl text-xs font-bold transition-all text-center flex items-center justify-center space-x-1">
+              <button type="button" data-method="debt"
+                class="pay-method-btn py-3 border border-slate-200 hover:bg-slate-50 rounded-2xl text-xs font-bold transition-all text-center flex items-center justify-center space-x-1">
                 <span>📝 В долг</span>
               </button>
             </div>
@@ -850,8 +1098,10 @@
 
           <!-- Debt Customer Lookup (shown only if 'debt' selected) -->
           <div id="debt-customer-container" class="hidden">
-            <label class="block text-xs font-bold text-rose-400 uppercase tracking-wider mb-2">Имя клиента (кому в долг)</label>
-            <input type="text" id="trans-customer-name" placeholder="например: Алия соседка" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-rose-200 focus:border-rose-500 focus:bg-white focus:outline-none transition-all text-sm font-semibold text-rose-900 placeholder-rose-300">
+            <label class="block text-xs font-bold text-rose-400 uppercase tracking-wider mb-2">Имя клиента (кому в
+              долг)</label>
+            <input type="text" id="trans-customer-name" placeholder="например: Алия соседка"
+              class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-rose-200 focus:border-rose-500 focus:bg-white focus:outline-none transition-all text-sm font-semibold text-rose-900 placeholder-rose-300">
           </div>
         </div>
 
@@ -863,10 +1113,12 @@
 
         <!-- Form control buttons -->
         <div class="flex space-x-3 pt-3 border-t border-slate-100">
-          <button type="button" id="trans-cancel-btn" class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
+          <button type="button" id="trans-cancel-btn"
+            class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
             Отмена
           </button>
-          <button type="button" id="trans-submit-btn" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
+          <button type="button" id="trans-submit-btn"
+            class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
             Подтвердить
           </button>
         </div>
@@ -877,32 +1129,46 @@
   <!-- ======================================================= -->
   <!-- MODAL: SHIFT REPORT PREVIEW & SHARING -->
   <!-- ======================================================= -->
-  <div id="report-modal" class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white rounded-4xl p-6 shadow-2xl border border-slate-100 flex flex-col max-h-[90vh] animate-slide-up">
+  <div id="report-modal"
+    class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div
+      class="w-full max-w-md bg-white rounded-4xl p-6 shadow-2xl border border-slate-100 flex flex-col max-h-[90vh] animate-slide-up">
       <div class="flex justify-between items-center mb-4 border-b border-slate-100 pb-3">
         <h3 class="font-extrabold text-slate-800 text-lg font-brand">Отчет за смену</h3>
-        <button id="report-close-btn" class="p-2 hover:bg-slate-50 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        <button id="report-close-btn"
+          class="p-2 hover:bg-slate-50 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
         </button>
       </div>
 
       <div class="flex-grow flex flex-col space-y-4 overflow-y-auto mb-4">
-        <p class="text-xs text-slate-400 leading-normal">Отчет сформирован. Вы можете отредактировать текст перед отправкой или скопировать его кнопкой ниже.</p>
-        
-        <textarea id="report-text-area" rows="12" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-mono focus:outline-none focus:border-sky-500 leading-relaxed"></textarea>
+        <p class="text-xs text-slate-400 leading-normal">Отчет сформирован. Вы можете отредактировать текст перед
+          отправкой или скопировать его кнопкой ниже.</p>
+
+        <textarea id="report-text-area" rows="12"
+          class="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-mono focus:outline-none focus:border-sky-500 leading-relaxed"></textarea>
       </div>
 
       <div class="space-y-2 border-t border-slate-100 pt-3">
-        <button id="copy-report-btn" class="w-full py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all flex items-center justify-center space-x-2">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m-2 4h.01M9 16h.01"></path></svg>
+        <button id="copy-report-btn"
+          class="w-full py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all flex items-center justify-center space-x-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m-2 4h.01M9 16h.01">
+            </path>
+          </svg>
           <span>Скопировать текст</span>
         </button>
 
         <div class="grid grid-cols-2 gap-2">
-          <button id="share-wa-btn" class="py-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-100 font-bold rounded-2xl text-xs transition-all flex items-center justify-center space-x-1.5">
+          <button id="share-wa-btn"
+            class="py-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-100 font-bold rounded-2xl text-xs transition-all flex items-center justify-center space-x-1.5">
             <span>WhatsApp</span>
           </button>
-          <button id="share-tg-btn" class="py-3 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-100 font-bold rounded-2xl text-xs transition-all flex items-center justify-center space-x-1.5">
+          <button id="share-tg-btn"
+            class="py-3 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-100 font-bold rounded-2xl text-xs transition-all flex items-center justify-center space-x-1.5">
             <span>Telegram</span>
           </button>
         </div>
@@ -913,23 +1179,36 @@
   <!-- ======================================================= -->
   <!-- MODAL: CLOSE MONTH PREVIEW & SHARING -->
   <!-- ======================================================= -->
-  <div id="close-month-modal" class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 shadow-2xl border border-slate-100 dark:border-slate-700 flex flex-col max-h-[90vh] animate-slide-up">
+  <div id="close-month-modal"
+    class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div
+      class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 shadow-2xl border border-slate-100 dark:border-slate-700 flex flex-col max-h-[90vh] animate-slide-up">
       <div class="flex justify-between items-center mb-4 border-b border-slate-100 dark:border-slate-700 pb-3">
         <h3 class="font-extrabold text-slate-800 dark:text-white text-lg font-brand">Итоговый отчет за месяц</h3>
-        <button id="close-month-modal-close" class="p-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        <button id="close-month-modal-close"
+          class="p-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
         </button>
       </div>
 
       <div class="flex-grow flex flex-col space-y-4 overflow-y-auto mb-4">
-        <p class="text-xs text-slate-400 dark:text-slate-500 leading-normal">Отчет сформирован. Скопируйте его, чтобы поделиться с партнерами. После закрытия этого окна финансовые счетчики кассы будут обнулены.</p>
-        <textarea id="close-month-text-area" rows="12" class="w-full p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-mono focus:outline-none focus:border-sky-500 dark:text-white leading-relaxed" readonly></textarea>
+        <p class="text-xs text-slate-400 dark:text-slate-500 leading-normal">Отчет сформирован. Скопируйте его, чтобы
+          поделиться с партнерами. После закрытия этого окна финансовые счетчики кассы будут обнулены.</p>
+        <textarea id="close-month-text-area" rows="12"
+          class="w-full p-4 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-mono focus:outline-none focus:border-sky-500 dark:text-white leading-relaxed"
+          readonly></textarea>
       </div>
 
       <div class="space-y-2 border-t border-slate-100 dark:border-slate-700 pt-3">
-        <button id="copy-month-report-btn" class="w-full py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all flex items-center justify-center space-x-2">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m-2 4h.01M9 16h.01"></path></svg>
+        <button id="copy-month-report-btn"
+          class="w-full py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all flex items-center justify-center space-x-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m-2 4h.01M9 16h.01">
+            </path>
+          </svg>
           <span>Скопировать отчет для WhatsApp</span>
         </button>
       </div>
@@ -940,19 +1219,24 @@
   <!-- FLOATING CHAT WIDGET & AI ASSISTANT -->
   <!-- ======================================================= -->
   <!-- Floating Button -->
-  <button id="chat-toggle" class="fixed bottom-5 right-5 z-40 w-14 h-14 bg-sky-600 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-sky-700 transition-all transform active:scale-95 float-btn hidden">
+  <button id="chat-toggle"
+    class="fixed bottom-5 right-5 z-40 w-14 h-14 bg-sky-600 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-sky-700 transition-all transform active:scale-95 float-btn hidden">
     <!-- Shark logo or chat bubble -->
     <svg class="w-7.5 h-7.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+        d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z">
+      </path>
     </svg>
   </button>
 
   <!-- Chat Panel -->
-  <div id="chat-widget" class="fixed bottom-5 right-5 z-50 w-[92vw] sm:w-[400px] h-[550px] bg-white rounded-3xl shadow-2xl border border-slate-100 hidden flex-col overflow-hidden animate-slide-up">
+  <div id="chat-widget"
+    class="fixed bottom-5 right-5 z-50 w-[92vw] sm:w-[400px] h-[550px] bg-white rounded-3xl shadow-2xl border border-slate-100 hidden flex-col overflow-hidden animate-slide-up">
     <!-- Chat Header -->
     <div class="bg-gradient-to-r from-sky-600 to-sky-700 p-4 text-white flex justify-between items-center">
       <div class="flex items-center space-x-3">
-        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-xl font-bold border border-white/10">
+        <div
+          class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-xl font-bold border border-white/10">
           🦈
         </div>
         <div>
@@ -964,7 +1248,9 @@
         </div>
       </div>
       <button id="chat-close" class="p-2 hover:bg-white/10 rounded-xl transition-all">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
       </button>
     </div>
 
@@ -975,25 +1261,43 @@
 
     <!-- Quick Suggestions -->
     <div id="chat-suggestions" class="p-2.5 bg-white border-t border-slate-100 flex flex-wrap gap-1.5">
-      <button class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Таблица размеров</button>
-      <button class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Как продать?</button>
-      <button class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Отчет за смену</button>
-      <button class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Как оформить закуп?</button>
-      <button class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Учет долгов</button>
+      <button
+        class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Таблица
+        размеров</button>
+      <button
+        class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Как
+        продать?</button>
+      <button
+        class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Отчет
+        за смену</button>
+      <button
+        class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Как
+        оформить закуп?</button>
+      <button
+        class="px-3 py-1.5 bg-sky-50 border border-sky-100 hover:bg-sky-100 text-sky-700 text-xs font-semibold rounded-full transition-all">Учет
+        долгов</button>
     </div>
 
     <!-- Input Form + Support button -->
     <div class="p-3 bg-white border-t border-slate-100 space-y-2">
       <form id="chat-form" class="flex space-x-2">
-        <input type="text" id="chat-input" placeholder="Напишите ваш вопрос..." class="flex-grow px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 focus:outline-none focus:bg-white focus:border-sky-500 text-sm transition-all">
-        <button type="submit" class="w-12 h-12 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl flex items-center justify-center transition-all shrink-0">
-          <svg class="w-5 h-5 transform rotate-90" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        <input type="text" id="chat-input" placeholder="Напишите ваш вопрос..."
+          class="flex-grow px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 focus:outline-none focus:bg-white focus:border-sky-500 text-sm transition-all">
+        <button type="submit"
+          class="w-12 h-12 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl flex items-center justify-center transition-all shrink-0">
+          <svg class="w-5 h-5 transform rotate-90" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+          </svg>
         </button>
       </form>
 
       <!-- Direct Developer link -->
-      <a href="https://t.me/Gakuzya" target="_blank" class="w-full py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-2xl text-xs transition-all text-center flex items-center justify-center space-x-1.5">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+      <a href="https://t.me/Gakuzya" target="_blank"
+        class="w-full py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-2xl text-xs transition-all text-center flex items-center justify-center space-x-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+        </svg>
         <span>🆘 Связаться с разработчиком (Telegram)</span>
       </a>
     </div>
@@ -1002,35 +1306,47 @@
   <!-- ======================================================= -->
   <!-- MODAL: ADD / EDIT CUSTOMER -->
   <!-- ======================================================= -->
-  <div id="customer-modal" class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 shadow-2xl border border-slate-100 dark:border-slate-700 flex flex-col max-h-[90vh] animate-slide-up">
+  <div id="customer-modal"
+    class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div
+      class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 shadow-2xl border border-slate-100 dark:border-slate-700 flex flex-col max-h-[90vh] animate-slide-up">
       <div class="flex justify-between items-center mb-5 border-b border-slate-100 dark:border-slate-700 pb-3">
-        <h3 class="font-extrabold text-slate-800 dark:text-white text-lg md:text-xl font-brand">Новый Должник / Контакт</h3>
-        <button onclick="closeModal()" class="p-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        <h3 class="font-extrabold text-slate-800 dark:text-white text-lg md:text-xl font-brand">Новый Должник / Контакт
+        </h3>
+        <button onclick="closeModal()"
+          class="p-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
         </button>
       </div>
 
       <form id="customer-form" class="space-y-4">
         <input type="hidden" id="cust-id">
         <div>
-          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Имя должника / Клиента</label>
-          <input type="text" id="cust-name" required placeholder="например: Алия соседка" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Имя должника /
+            Клиента</label>
+          <input type="text" id="cust-name" required placeholder="например: Алия соседка"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Номер телефона</label>
-          <input type="text" id="cust-phone" placeholder="например: +7 707 123 4567" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+          <input type="text" id="cust-phone" placeholder="например: +7 707 123 4567"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Начальный долг (₸)</label>
-          <input type="number" id="cust-debt" value="0" placeholder="0" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+          <input type="number" id="cust-debt" value="0" placeholder="0"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
         </div>
 
         <div class="flex space-x-3 pt-3 border-t border-slate-100 dark:border-slate-700">
-          <button type="button" onclick="closeModal()" class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
+          <button type="button" onclick="closeModal()"
+            class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
             Отмена
           </button>
-          <button type="submit" class="flex-1 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
+          <button type="submit"
+            class="flex-1 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
             Сохранить должника
           </button>
         </div>
@@ -1041,23 +1357,30 @@
   <!-- ======================================================= -->
   <!-- MODAL: PAY DEBT -->
   <!-- ======================================================= -->
-  <div id="pay-debt-modal" class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 shadow-2xl border border-slate-100 dark:border-slate-700 flex flex-col max-h-[90vh] animate-slide-up">
+  <div id="pay-debt-modal"
+    class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div
+      class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 shadow-2xl border border-slate-100 dark:border-slate-700 flex flex-col max-h-[90vh] animate-slide-up">
       <div class="flex justify-between items-center mb-5 border-b border-slate-100 dark:border-slate-700 pb-3">
         <h3 class="font-extrabold text-slate-800 dark:text-white text-lg md:text-xl font-brand">Погашение долга</h3>
-        <button onclick="closeModal()" class="p-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        <button onclick="closeModal()"
+          class="p-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
         </button>
       </div>
 
       <form id="pay-debt-form" class="space-y-4">
         <input type="hidden" id="pay-debt-cust-id">
         <input type="hidden" id="pay-debt-cust-name">
-        
-        <div class="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 flex justify-between items-center">
+
+        <div
+          class="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 flex justify-between items-center">
           <div>
             <span class="text-xs text-slate-400">Клиент:</span>
-            <div id="pay-debt-display-name" class="font-bold text-slate-800 dark:text-white text-base">Алия соседка</div>
+            <div id="pay-debt-display-name" class="font-bold text-slate-800 dark:text-white text-base">Алия соседка
+            </div>
           </div>
           <div class="text-right">
             <span class="text-xs text-slate-400">Текущий долг:</span>
@@ -1067,26 +1390,31 @@
 
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Сумма к оплате (₸)</label>
-          <input type="number" id="pay-debt-amount" required placeholder="₸" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
+          <input type="number" id="pay-debt-amount" required placeholder="₸"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-semibold dark:text-white">
         </div>
 
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Способ оплаты</label>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" id="pay-debt-method-cash" class="pay-debt-method-btn py-3 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-2xl text-xs font-bold transition-all text-center flex items-center justify-center space-x-1 dark:text-slate-300">
+            <button type="button" id="pay-debt-method-cash"
+              class="pay-debt-method-btn py-3 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-2xl text-xs font-bold transition-all text-center flex items-center justify-center space-x-1 dark:text-slate-300">
               <span>💵 Наличные</span>
             </button>
-            <button type="button" id="pay-debt-method-card" class="pay-debt-method-btn py-3 border border-sky-600 bg-sky-50 text-sky-700 dark:border-sky-600 dark:bg-sky-950/40 dark:text-sky-400 rounded-2xl text-xs font-bold transition-all text-center flex items-center justify-center space-x-1">
+            <button type="button" id="pay-debt-method-card"
+              class="pay-debt-method-btn py-3 border border-sky-600 bg-sky-50 text-sky-700 dark:border-sky-600 dark:bg-sky-950/40 dark:text-sky-400 rounded-2xl text-xs font-bold transition-all text-center flex items-center justify-center space-x-1">
               <span>💳 Карта</span>
             </button>
           </div>
         </div>
 
         <div class="flex space-x-3 pt-3 border-t border-slate-100 dark:border-slate-700">
-          <button type="button" onclick="closeModal()" class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
+          <button type="button" onclick="closeModal()"
+            class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
             Отмена
           </button>
-          <button type="submit" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
+          <button type="submit"
+            class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
             Подтвердить оплату
           </button>
         </div>
@@ -1097,20 +1425,29 @@
   <!-- ======================================================= -->
   <!-- MODAL: CUSTOM CONFIRMATION -->
   <!-- ======================================================= -->
-  <div id="confirm-modal" class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-white rounded-4xl p-6 shadow-2xl border border-slate-100 flex flex-col animate-slide-up">
+  <div id="confirm-modal"
+    class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
+    <div
+      class="w-full max-w-sm bg-white rounded-4xl p-6 shadow-2xl border border-slate-100 flex flex-col animate-slide-up">
       <div class="text-center mb-5">
         <div class="inline-flex p-3.5 bg-rose-50 text-rose-500 rounded-3xl mb-3">
-          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
+            </path>
+          </svg>
         </div>
         <h3 id="confirm-title" class="font-extrabold text-slate-800 text-lg font-brand">Вы уверены?</h3>
-        <p id="confirm-message" class="text-xs text-slate-400 mt-2 leading-relaxed">Это действие нельзя будет отменить.</p>
+        <p id="confirm-message" class="text-xs text-slate-400 mt-2 leading-relaxed">Это действие нельзя будет отменить.
+        </p>
       </div>
       <div class="flex space-x-3">
-        <button id="confirm-cancel-btn" class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
+        <button id="confirm-cancel-btn"
+          class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
           Отмена
         </button>
-        <button id="confirm-yes-btn" class="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
+        <button id="confirm-yes-btn"
+          class="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
           Да, подтверждаю
         </button>
       </div>
@@ -1120,12 +1457,17 @@
   <!-- ======================================================= -->
   <!-- MODAL: SELLER SETTINGS -->
   <!-- ======================================================= -->
-  <div id="seller-settings-modal" class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 shadow-2xl border border-slate-100 dark:border-slate-700 flex flex-col max-h-[90vh] animate-slide-up">
+  <div id="seller-settings-modal"
+    class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div
+      class="w-full max-w-md bg-white dark:bg-slate-800 rounded-4xl p-6 shadow-2xl border border-slate-100 dark:border-slate-700 flex flex-col max-h-[90vh] animate-slide-up">
       <div class="flex justify-between items-center mb-5 border-b border-slate-100 dark:border-slate-700 pb-3">
         <h3 class="font-extrabold text-slate-800 dark:text-white text-lg md:text-xl font-brand">Настройки продавца</h3>
-        <button onclick="closeModal()" class="p-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        <button onclick="closeModal()"
+          class="p-2 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
         </button>
       </div>
 
@@ -1139,7 +1481,9 @@
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
               <input type="checkbox" id="modal-settings-dark-mode" class="sr-only peer">
-              <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-600"></div>
+              <div
+                class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-600">
+              </div>
             </label>
           </div>
 
@@ -1150,30 +1494,37 @@
             </div>
             <label class="relative inline-flex items-center cursor-pointer">
               <input type="checkbox" id="modal-settings-hide-profit" class="sr-only peer">
-              <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-600"></div>
+              <div
+                class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-600">
+              </div>
             </label>
           </div>
         </div>
 
         <!-- 2. Qty increment buttons -->
         <div>
-          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Быстрые кнопки прибавления количества</label>
+          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Быстрые кнопки прибавления
+            количества</label>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <span class="text-[10px] text-slate-400 block mb-1">Первая кнопка</span>
-              <input type="number" id="modal-settings-qty-btn-1" min="1" value="1" class="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-bold dark:text-white">
+              <input type="number" id="modal-settings-qty-btn-1" min="1" value="1"
+                class="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-bold dark:text-white">
             </div>
             <div>
               <span class="text-[10px] text-slate-400 block mb-1">Вторая кнопка</span>
-              <input type="number" id="modal-settings-qty-btn-2" min="1" value="5" class="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-bold dark:text-white">
+              <input type="number" id="modal-settings-qty-btn-2" min="1" value="5"
+                class="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-bold dark:text-white">
             </div>
           </div>
         </div>
 
         <!-- 3. Default payment method -->
         <div>
-          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Способ оплаты по умолчанию</label>
-          <select id="modal-settings-default-payment" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-bold dark:text-white">
+          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Способ оплаты по
+            умолчанию</label>
+          <select id="modal-settings-default-payment"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition-all text-sm font-bold dark:text-white">
             <option value="card">💳 Карта</option>
             <option value="cash">💵 Наличные</option>
             <option value="debt">📝 В долг</option>
@@ -1182,17 +1533,27 @@
 
         <!-- 4. Account Credentials Change -->
         <div class="pt-4 border-t border-slate-100 dark:border-slate-700 space-y-3">
-          <h4 class="font-bold text-slate-700 dark:text-slate-200 text-xs uppercase tracking-wider">Изменить данные аккаунта</h4>
+          <h4 class="font-bold text-slate-700 dark:text-slate-200 text-xs uppercase tracking-wider">Изменить данные
+            аккаунта</h4>
           <div>
             <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Новый Email (необязательно)</label>
-            <input type="email" id="settings-new-email" placeholder="newname@domain.com" class="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none transition-all text-sm dark:text-white">
+            <input type="email" id="settings-new-email" placeholder="newname@domain.com"
+              class="w-full px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none transition-all text-sm dark:text-white">
           </div>
           <div>
-            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Новый Пароль (необязательно)</label>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Новый Пароль
+              (необязательно)</label>
             <div class="relative">
-              <input type="password" id="settings-new-password" placeholder="минимум 6 символов" class="w-full px-4 py-2.5 pr-12 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none transition-all text-sm dark:text-white">
-              <button type="button" onclick="togglePasswordVisibility('settings-new-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
-                <svg class="w-4 h-4 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              <input type="password" id="settings-new-password" placeholder="минимум 6 символов"
+                class="w-full px-4 py-2.5 pr-12 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none transition-all text-sm dark:text-white">
+              <button type="button" onclick="togglePasswordVisibility('settings-new-password', this)"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 transition-colors p-1">
+                <svg class="w-4 h-4 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
               </button>
             </div>
           </div>
@@ -1202,25 +1563,33 @@
         <div class="pt-4 border-t border-slate-100 dark:border-slate-700 flex justify-between items-center">
           <div class="truncate max-w-[200px]">
             <span class="text-[10px] text-slate-400 block leading-none mb-1">Вы вошли как:</span>
-            <span id="user-email-display" class="font-bold text-slate-700 dark:text-slate-200 text-xs truncate block">mail@mail.com</span>
+            <span id="user-email-display"
+              class="font-bold text-slate-700 dark:text-slate-200 text-xs truncate block">mail@mail.com</span>
           </div>
-          <button id="logout-btn" type="button" class="py-2.5 px-4 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/35 dark:hover:bg-rose-950 dark:text-rose-400 text-rose-600 font-bold rounded-2xl text-sm transition-all">
+          <button id="logout-btn" type="button"
+            class="py-2.5 px-4 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/35 dark:hover:bg-rose-950 dark:text-rose-400 text-rose-600 font-bold rounded-2xl text-sm transition-all">
             Выйти
           </button>
         </div>
 
         <!-- Telegram Support -->
-        <a href="https://t.me/Gakuzya" target="_blank" class="flex items-center justify-center space-x-2 p-3.5 bg-sky-50 dark:bg-sky-950/20 hover:bg-sky-100 dark:hover:bg-sky-950/40 text-sky-700 dark:text-sky-400 font-bold rounded-2xl text-sm transition-all border border-sky-100 dark:border-sky-900">
-          <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.248l-2.018 9.52c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12L7.117 13.85l-2.945-.92c-.64-.203-.655-.64.135-.948l11.498-4.43c.535-.194 1.002.131.757.697z"/></svg>
+        <a href="https://t.me/Gakuzya" target="_blank"
+          class="flex items-center justify-center space-x-2 p-3.5 bg-sky-50 dark:bg-sky-950/20 hover:bg-sky-100 dark:hover:bg-sky-950/40 text-sky-700 dark:text-sky-400 font-bold rounded-2xl text-sm transition-all border border-sky-100 dark:border-sky-900">
+          <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+            <path
+              d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.248l-2.018 9.52c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12L7.117 13.85l-2.945-.92c-.64-.203-.655-.64.135-.948l11.498-4.43c.535-.194 1.002.131.757.697z" />
+          </svg>
           <span>🆘 Поддержка разработчика (Telegram)</span>
         </a>
 
         <!-- 5. Save and Cancel buttons -->
         <div class="flex space-x-3 pt-3 border-t border-slate-100 dark:border-slate-700">
-          <button type="button" onclick="closeModal()" class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
+          <button type="button" onclick="closeModal()"
+            class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
             Отмена
           </button>
-          <button type="submit" class="flex-1 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
+          <button type="submit"
+            class="flex-1 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
             Сохранить настройки
           </button>
         </div>
@@ -1231,26 +1600,35 @@
   <!-- ======================================================= -->
   <!-- MODAL: FORGOT PASSWORD -->
   <!-- ======================================================= -->
-  <div id="forgot-password-modal" class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-white dark:bg-slate-800 rounded-4xl p-6 shadow-2xl border border-slate-100 dark:border-slate-700 flex flex-col animate-slide-up">
+  <div id="forgot-password-modal"
+    class="modal-overlay fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div
+      class="w-full max-w-sm bg-white dark:bg-slate-800 rounded-4xl p-6 shadow-2xl border border-slate-100 dark:border-slate-700 flex flex-col animate-slide-up">
       <div class="flex justify-between items-center mb-5 border-b border-slate-100 dark:border-slate-700 pb-3">
         <h3 class="font-extrabold text-slate-800 dark:text-white text-lg md:text-xl font-brand">Сброс пароля</h3>
-        <button type="button" onclick="closeModal()" class="p-2 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        <button type="button" onclick="closeModal()"
+          class="p-2 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-400 hover:text-slate-600 rounded-xl transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
         </button>
       </div>
 
       <form id="forgot-password-form" class="space-y-4">
-        <p class="text-xs text-slate-400 leading-relaxed">Введите ваш Email, и мы вышлем вам ссылку для сброса пароля.</p>
+        <p class="text-xs text-slate-400 leading-relaxed">Введите ваш Email, и мы вышлем вам ссылку для сброса пароля.
+        </p>
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Ваш Email</label>
-          <input type="email" id="forgot-email" required placeholder="name@domain.com" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none transition-all text-sm dark:text-white">
+          <input type="email" id="forgot-email" required placeholder="name@domain.com"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none transition-all text-sm dark:text-white">
         </div>
         <div class="flex space-x-3 pt-3 border-t border-slate-100 dark:border-slate-700">
-          <button type="button" onclick="closeModal()" class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
+          <button type="button" onclick="closeModal()"
+            class="flex-1 py-3 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 text-slate-500 font-bold rounded-2xl text-sm transition-all text-center">
             Отмена
           </button>
-          <button type="submit" class="flex-1 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
+          <button type="submit"
+            class="flex-1 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl text-sm transition-all text-center shadow-md">
             Сбросить
           </button>
         </div>
@@ -1264,4 +1642,5 @@
   <script src="ai-assistant.js?v=2.0"></script>
   <script src="app.js?v=2.0"></script>
 </body>
+
 </html>

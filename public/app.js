@@ -2009,8 +2009,16 @@ async function renderAdminPanel() {
     }
   }
   if (mongoDetails) {
-    const activeCount = (state.products || []).length;
-    const totalCount = (state.allProducts || []).length;
+    let activeCount = (state.products || []).length;
+    let totalCount = (state.allProducts || []).length;
+    if (window.db.isAdmin() || totalCount === 0) {
+      try {
+        const localDb = await window.db.getLocalDb();
+        const allItems = Object.values(localDb.products || {}).flat();
+        totalCount = allItems.length;
+        activeCount = allItems.filter(p => !p.isDeleted).length;
+      } catch (e) {}
+    }
     const archivedCount = Math.max(0, totalCount - activeCount);
     mongoDetails.innerText = `URI настроен: ${mongoStatus.uriConfigured ? 'да' : 'нет'} • Активный провайдер: ${window.db.getProvider().toUpperCase()} • Позиций в каталоге: ${activeCount} активных, ${archivedCount} в архиве (Soft Delete).`;
   }

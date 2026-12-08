@@ -8,15 +8,26 @@
 
 ```text
 baby-shark-sales/
+├── controllers/
+│   └── mongoController.js  # Контроллер бизнес-логики, транзакций MongoDB и Soft Delete
+├── models/
+│   ├── Customer.js         # Mongoose-модель клиентов и долгов
+│   ├── Product.js          # Mongoose-модель каталога товаров с флагом isDeleted
+│   └── Sale.js             # Mongoose-модель продаж и расчета чистой прибыли
 ├── public/                 # Статические файлы фронтенда
 │   ├── index.html          # Главная страница и UI
 │   ├── styles.css          # Стили оформления (Tailwind + Custom)
 │   ├── app.js              # Логика контроллера приложения
-│   ├── database.js         # Слой работы с БД (LocalStorage / Supabase)
+│   ├── catalog.js          # Базовый справочник ассортимента Baby Shark
+│   ├── database.js         # Слой работы с БД (MongoDB / Local JSON / Supabase)
 │   └── ai-assistant.js     # Логика ИИ-ассистента и чата
-├── server.js               # Node.js / Express сервер раздачи статики
+├── demo_monthly_db.json    # Сгенерированный месячный набор данных (30 дней)
+├── ecosystem.config.js     # Конфигурация процесса PM2
+├── logger.js               # Конфигурация логера Winston
+├── mongodb_setup.js        # Скрипт инициализации схемы и генерации месячных данных
+├── server.js               # Node.js / Express сервер и REST API
 ├── package.json            # Описание зависимостей проекта
-├── supabase_setup.sql      # Скрипт инициализации таблиц и RLS для Supabase
+├── supabase_setup.sql      # Резервный DDL-скрипт для Supabase
 └── README.md               # Данная инструкция по деплою
 ```
 
@@ -194,3 +205,29 @@ sudo certbot renew --dry-run
 3. Откройте **SQL Editor** в консоли Supabase, вставьте содержимое файла `supabase_setup.sql` и выполните его. Скрипт создаст таблицы и RLS-политики.
 4. Откройте вкладку **Админка** в интерфейсе "Baby Shark", введите ваши **Supabase Project URL** и **Anon Key** в форму интеграции и нажмите "Сохранить настройки".
 5. Нажмите **"☁️ Выгрузить локальные данные в облако"**, чтобы синхронизировать ваши продажи с сервером.
+
+---
+
+## 🍃 Настройка основной СУБД MongoDB 7.0 и генерация тестовых данных
+
+1. Установите MongoDB 7.0 на Ubuntu 22.04 LTS и инициализируйте Replica Set `rs0` (требуется для ACID-транзакций Mongoose):
+```bash
+mongosh --eval "rs.initiate()"
+```
+2. Скопируйте шаблон переменных окружения и задайте `MONGODB_URI`:
+```bash
+cp .env.example .env
+```
+3. Запустите генерацию демонстрационного месячного набора данных:
+```bash
+# Для MongoDB:
+npm run seed:mongo
+
+# Для локального JSON-режима (без запущенного демона MongoDB):
+npm run seed:local
+```
+4. Запустите приложение через PM2:
+```bash
+pm2 start ecosystem.config.js --env production
+pm2 save
+```

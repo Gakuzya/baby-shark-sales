@@ -5,13 +5,16 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "seed:mongo": "node mongodb_setup.js",
+    "seed:local": "node mongodb_setup.js --local"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",
     "compression": "^1.7.4",
     "dotenv": "^17.4.2",
     "express": "^4.19.2",
+    "mongoose": "^8.3.1",
     "puppeteer-core": "^24.43.1",
     "winston": "^3.19.0"
   },

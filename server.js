@@ -4,6 +4,7 @@ const compression = require('compression');
 const path = require('path');
 const logger = require('./logger');
 const { createClient } = require('@supabase/supabase-js');
+const { connectMongo, mongoController } = require('./controllers/mongoController');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -22,20 +23,49 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 // Serve static assets from public folder
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Deferred MongoDB connection on startup when MONGODB_URI is configured
+if (process.env.MONGODB_URI) {
+  connectMongo(process.env.MONGODB_URI).catch(err => {
+    logger.warn('Initial MongoDB connection attempt deferred', { error: err.message });
+  });
+}
+
 // API Endpoint to serve configuration to frontend
 app.get('/api/config', (req, res) => {
   res.json({
     url: SUPABASE_URL,
-    key: SUPABASE_KEY
+    key: SUPABASE_KEY,
+    mongoConfigured: Boolean(process.env.MONGODB_URI)
   });
 });
+
+// MongoDB REST API routes (Mongoose + ACID Transactions + Soft Delete)
+app.get('/api/mongo/status', mongoController.getStatus);
+app.post('/api/mongo/config', mongoController.saveConfig);
+app.get('/api/mongo/products', mongoController.getProducts);
+app.post('/api/mongo/products', mongoController.upsertProduct);
+app.delete('/api/mongo/products/:id', mongoController.softDeleteProduct);
+app.post('/api/mongo/sales', mongoController.recordSale);
+app.get('/api/mongo/sales', mongoController.getSales);
+app.post('/api/mongo/sync', mongoController.syncFromLocal);
 
 // File-based local database endpoints for Local Mode synchronization
 const fs = require('fs');
 const dbPath = path.join(__dirname, 'local_db.json');
+const demoDbPath = path.join(__dirname, 'demo_monthly_db.json');
 
 function readLocalDb() {
   if (!fs.existsSync(dbPath)) {
+    if (fs.existsSync(demoDbPath)) {
+      try {
+        const demoRaw = fs.readFileSync(demoDbPath, 'utf8');
+        const demoParsed = JSON.parse(demoRaw);
+        fs.writeFileSync(dbPath, JSON.stringify(demoParsed, null, 2), 'utf8');
+        return demoParsed;
+      } catch (e) {
+        logger.warn('Failed to initialize local_db.json from demo_monthly_db.json', { error: e.message });
+      }
+    }
     const initialDb = {
       accounts: [],
       seller_codes: [],
@@ -118,9 +148,50 @@ app.post('/api/local/db', (req, res) => {
   res.json({ success: true });
 });
 
+// Soft Delete for local JSON mode (marks isDeleted = true without removing historical sales)
+app.delete('/api/local/products/:id', (req, res) => {
+  const productId = req.params.id;
+  const userId = req.query.userId || req.body?.userId || null;
+  try {
+    const db = readLocalDb();
+    let targetProduct = null;
+    const userKeys = userId ? [userId] : Object.keys(db.products || {});
+
+    for (const uid of userKeys) {
+      const list = db.products[uid] || [];
+      const found = list.find(p => p.id === productId);
+      if (found) {
+        found.isDeleted = true;
+        found.deletedAt = new Date().toISOString();
+        targetProduct = found;
+        break;
+      }
+    }
+
+    if (!targetProduct) {
+      return res.status(404).json({ success: false, message: 'Товар не найден' });
+    }
+
+    writeLocalDb(db);
+    logger.info('Local product soft-deleted successfully (isDeleted=true)', {
+      productId: targetProduct.id,
+      name: targetProduct.size || targetProduct.name
+    });
+    return res.json({
+      success: true,
+      message: 'Товар перенесен в архив (Soft Delete) без повреждения истории продаж',
+      productId: targetProduct.id,
+      deletedAt: targetProduct.deletedAt
+    });
+  } catch (e) {
+    logger.error('Local soft delete failed', { error: e.message });
+    return res.status(500).json({ success: false, message: e.message });
+  }
+});
+
 // Production-ready backend sales endpoint with sanitization, Winston logging and rollback
 app.post('/api/sales', async (req, res) => {
-  const { productId, quantity, price, paymentMethod, customerName, isCloud, userId } = req.body;
+  const { productId, quantity, price, paymentMethod, customerName, isCloud, isMongo, provider, userId } = req.body;
   
   // 1. Validation and Sanitization
   if (!productId) {
@@ -142,7 +213,11 @@ app.post('/api/sales', async (req, res) => {
     return res.status(400).json({ success: false, message: 'Для оформления продажи в долг необходимо указать имя клиента' });
   }
 
-  logger.info('Processing sale on backend', { productId, qty, paymentMethod, isCloud });
+  logger.info('Processing sale on backend', { productId, qty, paymentMethod, isCloud, isMongo, provider });
+
+  if (isMongo || provider === 'mongodb') {
+    return mongoController.recordSale(req, res);
+  }
 
   if (isCloud) {
     const token = req.headers.authorization;
@@ -294,6 +369,9 @@ app.post('/api/sales', async (req, res) => {
       if (!product) {
         throw new Error('Товар не найден на складе');
       }
+      if (product.isDeleted) {
+        throw new Error('Товар находится в архиве (Soft Delete) и недоступен для продажи');
+      }
 
       const originalStock = Number(product.stock) || 0;
       if (originalStock < qty) {
@@ -303,6 +381,8 @@ app.post('/api/sales', async (req, res) => {
       const sellingPrice = customPrice !== null ? customPrice : Number(product.selling_price || 0);
       const purchasePrice = Number(product.purchase_price || 0);
       const totalAmount = sellingPrice * qty;
+      const totalCost = purchasePrice * qty;
+      const profit = totalAmount - totalCost;
 
       // Update product stock in memory
       product.stock = originalStock - qty;
@@ -332,9 +412,14 @@ app.post('/api/sales', async (req, res) => {
       const transaction = {
         id: 'trans_' + Math.random().toString(36).substr(2, 9),
         product_id: productId,
+        product_name: product.size || product.name || '',
         type: 'sale',
         quantity: qty,
+        selling_price: sellingPrice,
+        purchase_price: purchasePrice,
         amount: totalAmount,
+        total_cost: totalCost,
+        profit: profit,
         payment_method: paymentMethod,
         customer_name: paymentMethod === 'debt' ? customerName.trim() : '',
         timestamp: new Date().toISOString()

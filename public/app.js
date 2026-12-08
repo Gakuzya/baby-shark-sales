@@ -2,6 +2,7 @@
 // Manages state, UI reactive updates, modals, forms, and report generation
 
 const state = {
+  allProducts: [],
   products: [],
   transactions: [],
   customers: [],
@@ -23,6 +24,19 @@ function formatMoney(amount) {
   return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'KZT', maximumFractionDigits: 0 })
     .format(amount)
     .replace('KZT', '₸');
+}
+
+// Format date and time consistently for operation history
+function formatDateTime(dateVal) {
+  if (!dateVal) return 'Неизвестное время';
+  const dateObj = new Date(dateVal);
+  if (isNaN(dateObj.getTime())) return 'Неизвестное время';
+  const day = String(dateObj.getDate()).padStart(2, '0');
+  const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const year = dateObj.getFullYear();
+  const hours = String(dateObj.getHours()).padStart(2, '0');
+  const minutes = String(dateObj.getMinutes()).padStart(2, '0');
+  return `${day}.${month}.${year} в ${hours}:${minutes}`;
 }
 
 // Custom confirmation modal helper
@@ -259,6 +273,14 @@ function initApp() {
   // Settings Forms
   document.getElementById('supabase-config-form').addEventListener('submit', saveSupabaseConfig);
   document.getElementById('sync-db-btn').onclick = syncLocalData;
+  const mongoForm = document.getElementById('mongo-config-form');
+  if (mongoForm) {
+    mongoForm.addEventListener('submit', saveMongoConfigHandler);
+  }
+  const syncMongoBtn = document.getElementById('sync-mongo-btn');
+  if (syncMongoBtn) {
+    syncMongoBtn.onclick = syncMongoDataHandler;
+  }
   
   // Seller Settings Modal bindings
   const openSellerSettings = () => {
@@ -395,7 +417,8 @@ function switchTab(tabName) {
 async function fetchAndRenderAll() {
   showLoader(true);
   try {
-    state.products = await window.db.getProducts();
+    state.allProducts = await window.db.getProducts({ includeDeleted: true });
+    state.products = state.allProducts.filter(p => !p.isDeleted);
     state.transactions = await window.db.getTransactions();
     state.customers = await window.db.getCustomers();
     
@@ -488,13 +511,18 @@ function renderDashboard() {
     .filter(t => t.type === 'sale' && t.product_id)
     .reduce((sum, t) => sum + parseFloat(t.amount), 0);
 
-  // Profit calculation (Sale Amount - COGS, only normal product sales)
+  // Profit calculation (Sale Amount - COGS, preserving soft-deleted product history)
+  const catalogSource = state.allProducts && state.allProducts.length ? state.allProducts : state.products;
   let profitTotal = 0;
   nonExchangeTransactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
-    const prod = state.products.find(p => p.id === t.product_id);
-    const purchaseCost = prod ? parseFloat(prod.purchase_price) : 0;
-    const saleCost = parseFloat(t.amount) - (purchaseCost * t.quantity);
-    profitTotal += saleCost;
+    if (t.profit !== undefined && t.profit !== null && !isNaN(Number(t.profit))) {
+      profitTotal += Number(t.profit);
+      return;
+    }
+    const prod = catalogSource.find(p => p.id === t.product_id);
+    const purchaseCost = t.purchase_price !== undefined ? parseFloat(t.purchase_price) : (prod ? parseFloat(prod.purchase_price) : 0);
+    const saleProfit = parseFloat(t.amount) - (purchaseCost * t.quantity);
+    profitTotal += saleProfit;
   });
 
   // Cash registers (by payment method, includes debt payments)
@@ -552,8 +580,14 @@ function renderDashboard() {
           prodName = 'Обмен товара';
         }
       } else {
-        const prod = state.products.find(p => p.id === t.product_id);
-        prodName = prod ? prod.size : (t.product_id ? 'Удаленный товар' : `Погашение долга: ${t.customer_name}`);
+        const prod = catalogSource.find(p => p.id === t.product_id);
+        if (prod) {
+          prodName = prod.isDeleted
+            ? `${prod.size} <span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-semibold">архив</span>`
+            : prod.size;
+        } else {
+          prodName = t.product_id ? (t.product_name || 'Архивный товар') : `Погашение долга: ${t.customer_name}`;
+        }
         isRepayment = !t.product_id && t.type === 'sale';
       }
       
@@ -575,22 +609,7 @@ function renderDashboard() {
         : '';
         
       const dateVal = t.timestamp || t.created_at;
-      let time = '';
-      if (dateVal) {
-        const dateObj = new Date(dateVal);
-        if (!isNaN(dateObj.getTime())) {
-          const day = String(dateObj.getDate()).padStart(2, '0');
-          const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-          const year = dateObj.getFullYear();
-          const hours = String(dateObj.getHours()).padStart(2, '0');
-          const minutes = String(dateObj.getMinutes()).padStart(2, '0');
-          time = `${day}.${month}.${year} в ${hours}:${minutes}`;
-        } else {
-          time = 'Неизвестное время';
-        }
-      } else {
-        time = 'Неизвестное время';
-      }
+      const time = formatDateTime(dateVal);
 
       let iconSvg = '';
       let iconBg = '';
@@ -1072,12 +1091,15 @@ async function handleUndoTransaction(id) {
   }
 }
 
-// Delete product
+// Delete product (Soft Delete: archives product without breaking historical sales)
 async function handleDeleteProduct(id) {
   const p = state.products.find(prod => prod.id === id);
   if (!p) return;
 
-  const confirmDelete = await showConfirm('Удалить товар со склада', `Удалить ${p.size} со склада? Это также сотрет всю историю операций с ним.`);
+  const confirmDelete = await showConfirm(
+    'Перенести товар в архив (Soft Delete)',
+    `Перенести "${p.size}" в архив? Товар скроется из активного каталога, но вся история продаж и чистая прибыль сохранятся.`
+  );
   if (!confirmDelete) return;
 
   showLoader(true);
@@ -1085,10 +1107,10 @@ async function handleDeleteProduct(id) {
   showLoader(false);
 
   if (res) {
-    showNotification('Товар успешно удален со склада', 'success');
+    showNotification('Товар перенесен в архив (Soft Delete) без потери истории продаж', 'success');
     fetchAndRenderAll();
   } else {
-    showNotification('Ошибка при удалении товара', 'error');
+    showNotification('Ошибка при архивации товара', 'error');
   }
 }
 
@@ -1480,18 +1502,23 @@ function generateShiftReport() {
     .filter(t => t.type === 'sale' && t.product_id)
     .reduce((sum, t) => sum + parseFloat(t.amount), 0);
 
-  // Sales count by product size
+  // Sales count by product size (preserving archived products)
+  const catalogSource = state.allProducts && state.allProducts.length ? state.allProducts : state.products;
   const salesSummary = {};
   state.transactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
-    const prod = state.products.find(p => p.id === t.product_id);
-    const name = prod ? prod.size : 'Удаленный товар';
+    const prod = catalogSource.find(p => p.id === t.product_id);
+    const name = prod ? (prod.isDeleted ? `${prod.size} (архив)` : prod.size) : (t.product_name || 'Архивный товар');
     salesSummary[name] = (salesSummary[name] || 0) + t.quantity;
   });
 
   let profitTotal = 0;
   state.transactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
-    const prod = state.products.find(p => p.id === t.product_id);
-    const cost = prod ? parseFloat(prod.purchase_price) : 0;
+    if (t.profit !== undefined && t.profit !== null && !isNaN(Number(t.profit))) {
+      profitTotal += Number(t.profit);
+      return;
+    }
+    const prod = catalogSource.find(p => p.id === t.product_id);
+    const cost = t.purchase_price !== undefined ? parseFloat(t.purchase_price) : (prod ? parseFloat(prod.purchase_price) : 0);
     profitTotal += parseFloat(t.amount) - (cost * t.quantity);
   });
 
@@ -1912,12 +1939,81 @@ async function renderAdminActivityLogs() {
   }
 }
 
+// MongoDB & Provider Management Handlers
+function selectDbProvider(provider) {
+  const active = window.db.setProvider(provider);
+  updateProviderButtonsUI(active);
+  const label = active === 'mongodb' ? 'MongoDB' : active === 'supabase' ? 'Supabase' : 'Local JSON';
+  showNotification(`Активный провайдер БД переключен на: ${label}`, 'info');
+  renderAdminPanel();
+}
+window.selectDbProvider = selectDbProvider;
+
+function updateProviderButtonsUI(activeProvider) {
+  const buttons = document.querySelectorAll('.db-provider-btn');
+  buttons.forEach(btn => {
+    const isSelected = btn.id === `provider-btn-${activeProvider}`;
+    if (isSelected) {
+      btn.classList.add('border-sky-600', 'bg-sky-50', 'text-sky-700');
+      btn.classList.remove('border-slate-200', 'dark:border-slate-700');
+    } else {
+      btn.classList.remove('border-sky-600', 'bg-sky-50', 'text-sky-700');
+      btn.classList.add('border-slate-200', 'dark:border-slate-700');
+    }
+  });
+}
+
+async function saveMongoConfigHandler(e) {
+  e.preventDefault();
+  const uri = (document.getElementById('mongo-uri')?.value || '').trim();
+  showLoader(true);
+  const res = await window.db.saveMongoConfig(uri);
+  showLoader(false);
+  if (res.success && res.connected) {
+    showNotification(res.message, 'success');
+  } else if (res.success) {
+    showNotification(res.message, 'warning');
+  } else {
+    showNotification(res.message || 'Ошибка подключения к MongoDB', 'error');
+  }
+  renderAdminPanel();
+}
+
+async function syncMongoDataHandler() {
+  showLoader(true);
+  const res = await window.db.syncToMongo();
+  showLoader(false);
+  if (res.success) {
+    showNotification(res.message || 'Данные синхронизированы в MongoDB', 'success');
+  } else {
+    showNotification(res.message || 'Не удалось синхронизировать данные в MongoDB', 'error');
+  }
+}
+
 // Admin panel rendering
 async function renderAdminPanel() {
   showLoader(true);
   const stats = await window.db.getGlobalStats();
   const codes = await window.db.getSellerCodes();
+  const mongoStatus = await window.db.getMongoStatus();
   showLoader(false);
+
+  updateProviderButtonsUI(window.db.getProvider());
+  const mongoBadge = document.getElementById('mongo-status-badge');
+  const mongoDetails = document.getElementById('mongo-details');
+  if (mongoBadge) {
+    if (mongoStatus.connected) {
+      mongoBadge.innerHTML = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800"><span class="w-1.5 h-1.5 bg-emerald-500 rounded-full mr-1.5 animate-pulse"></span> MongoDB подключена (${mongoStatus.dbName || 'baby_shark_sales'})</span>`;
+    } else {
+      mongoBadge.innerHTML = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800"><span class="w-1.5 h-1.5 bg-amber-500 rounded-full mr-1.5"></span> MongoDB: ${mongoStatus.stateLabel || 'disconnected'} (активен резерв Local JSON)</span>`;
+    }
+  }
+  if (mongoDetails) {
+    const activeCount = (state.products || []).length;
+    const totalCount = (state.allProducts || []).length;
+    const archivedCount = Math.max(0, totalCount - activeCount);
+    mongoDetails.innerText = `URI настроен: ${mongoStatus.uriConfigured ? 'да' : 'нет'} • Активный провайдер: ${window.db.getProvider().toUpperCase()} • Позиций в каталоге: ${activeCount} активных, ${archivedCount} в архиве (Soft Delete).`;
+  }
 
   // Hide stats and cloud config if logged in as Admin, showing ONLY logs and code generation
   const isSystemAdmin = window.db.isAdmin();
@@ -2329,17 +2425,22 @@ async function handleCloseMonth() {
     .filter(t => t.type === 'sale' && t.product_id)
     .reduce((sum, t) => sum + parseFloat(t.amount), 0);
 
+  const catalogSource = state.allProducts && state.allProducts.length ? state.allProducts : state.products;
   const salesSummary = {};
   state.transactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
-    const prod = state.products.find(p => p.id === t.product_id);
-    const name = prod ? prod.size : 'Удаленный товар';
+    const prod = catalogSource.find(p => p.id === t.product_id);
+    const name = prod ? (prod.isDeleted ? `${prod.size} (архив)` : prod.size) : (t.product_name || 'Архивный товар');
     salesSummary[name] = (salesSummary[name] || 0) + t.quantity;
   });
 
   let profitTotal = 0;
   state.transactions.filter(t => t.type === 'sale' && t.product_id).forEach(t => {
-    const prod = state.products.find(p => p.id === t.product_id);
-    const cost = prod ? parseFloat(prod.purchase_price) : 0;
+    if (t.profit !== undefined && t.profit !== null && !isNaN(Number(t.profit))) {
+      profitTotal += Number(t.profit);
+      return;
+    }
+    const prod = catalogSource.find(p => p.id === t.product_id);
+    const cost = t.purchase_price !== undefined ? parseFloat(t.purchase_price) : (prod ? parseFloat(prod.purchase_price) : 0);
     profitTotal += parseFloat(t.amount) - (cost * t.quantity);
   });
 

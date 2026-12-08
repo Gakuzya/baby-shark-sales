@@ -14,6 +14,7 @@ class DatabaseManager {
     this.currentUser = null;
     this.supabase = null;
     this.onAuthCallback = null;
+    this.dbProvider = localStorage.getItem('baby_shark_db_provider') || 'local';
     
     // Load existing session if any
     this.loadSession();
@@ -178,6 +179,70 @@ class DatabaseManager {
 
   isCloud() {
     return this.supabase !== null && this.currentUser !== null && this.currentUser.provider === 'supabase';
+  }
+
+  getProvider() {
+    if (this.isCloud()) return 'supabase';
+    return this.dbProvider || 'local';
+  }
+
+  isMongo() {
+    return this.getProvider() === 'mongodb';
+  }
+
+  setProvider(provider) {
+    const allowed = ['local', 'mongodb', 'supabase'];
+    this.dbProvider = allowed.includes(provider) ? provider : 'local';
+    localStorage.setItem('baby_shark_db_provider', this.dbProvider);
+    return this.dbProvider;
+  }
+
+  async getMongoStatus() {
+    try {
+      const response = await fetch('/api/mongo/status');
+      if (response.ok) return await response.json();
+    } catch (e) {
+      console.warn('Failed to fetch MongoDB status', e);
+    }
+    return { connected: false, stateLabel: 'disconnected', uriConfigured: false };
+  }
+
+  async saveMongoConfig(uri) {
+    try {
+      const response = await fetch('/api/mongo/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uri })
+      });
+      const data = await response.json();
+      if (data.success && data.connected) {
+        this.setProvider('mongodb');
+      }
+      return data;
+    } catch (e) {
+      return { success: false, message: e.message };
+    }
+  }
+
+  async syncToMongo() {
+    if (!this.currentUser) return { success: false, message: 'Вы не авторизованы' };
+    try {
+      const db = await this.getLocalDb();
+      const userId = this.currentUser.id;
+      const response = await fetch('/api/mongo/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          products: db.products[userId] || [],
+          transactions: db.transactions[userId] || [],
+          customers: db.customers[userId] || []
+        })
+      });
+      return await response.json();
+    } catch (e) {
+      return { success: false, message: e.message };
+    }
   }
 
   async getSupabaseToken() {
@@ -474,8 +539,34 @@ class DatabaseManager {
 
   // ================= PRODUCTS CRUD =================
 
-  async getProducts() {
+  async getProducts(options = {}) {
     if (!this.currentUser) return [];
+    const includeDeleted = Boolean(options && options.includeDeleted);
+
+    if (this.isMongo()) {
+      try {
+        const qs = new URLSearchParams({
+          userId: this.currentUser.id,
+          includeDeleted: includeDeleted ? 'true' : 'false'
+        });
+        const response = await fetch(`/api/mongo/products?${qs.toString()}`);
+        if (response.ok) {
+          const payload = await response.json();
+          if (payload.success && Array.isArray(payload.data)) {
+            return payload.data.map(p => ({
+              ...p,
+              id: p.legacyId || p._id,
+              size: p.size || p.name,
+              sortOrder: p.sortOrder !== undefined ? p.sortOrder : 999,
+              defaultPurchasePrice: p.purchase_price,
+              defaultRetailPrice: p.selling_price
+            }));
+          }
+        }
+      } catch (e) {
+        console.warn('Mongo getProducts failed, falling back to local cache', e);
+      }
+    }
 
     if (this.isCloud()) {
       try {
@@ -484,12 +575,13 @@ class DatabaseManager {
           .select('*')
           .order('sortOrder', { ascending: true });
         if (error) throw error;
-        return data.map(p => ({
+        const mapped = data.map(p => ({
           ...p,
           sortOrder: p.sortOrder !== undefined && p.sortOrder !== null ? p.sortOrder : 999,
           defaultPurchasePrice: p.defaultPurchasePrice || p.purchase_price,
           defaultRetailPrice: p.defaultRetailPrice || p.selling_price
         }));
+        return includeDeleted ? mapped : mapped.filter(p => !p.isDeleted);
       } catch (e) {
         console.error('Supabase getProducts failed, falling back to local cache', e);
       }
@@ -497,10 +589,10 @@ class DatabaseManager {
 
     // Local Storage
     const db = await this.getLocalDb();
-    const products = db.products[this.currentUser.id] || [];
+    const allProducts = db.products[this.currentUser.id] || [];
     
     // Migration for older records
-    products.forEach(p => {
+    allProducts.forEach(p => {
       if (p.sortOrder === undefined || p.sortOrder === null) {
         p.sortOrder = 999;
       }
@@ -512,10 +604,12 @@ class DatabaseManager {
       }
     });
 
-    return products.sort((a, b) => {
+    const filtered = includeDeleted ? allProducts : allProducts.filter(p => !p.isDeleted);
+
+    return filtered.sort((a, b) => {
       const diff = (a.sortOrder || 999) - (b.sortOrder || 999);
       if (diff !== 0) return diff;
-      return a.size.localeCompare(b.size);
+      return (a.size || '').localeCompare(b.size || '');
     });
   }
 
@@ -594,8 +688,23 @@ class DatabaseManager {
   async deleteProduct(productId) {
     if (!this.currentUser) return false;
 
+    if (this.isMongo()) {
+      try {
+        const response = await fetch(`/api/mongo/products/${encodeURIComponent(productId)}?userId=${encodeURIComponent(this.currentUser.id)}`, {
+          method: 'DELETE'
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) return true;
+        }
+      } catch (e) {
+        console.warn('Mongo softDeleteProduct failed, falling back to local soft delete', e);
+      }
+    }
+
     if (this.isCloud()) {
       try {
+        // Soft Delete if column exists, fallback to hard delete only if needed
         const { error } = await this.supabase
           .from('products')
           .delete()
@@ -608,13 +717,21 @@ class DatabaseManager {
       }
     }
 
-    // Local Storage
+    // Local Storage Soft Delete (preserves historical sales integrity)
+    try {
+      await fetch(`/api/local/products/${encodeURIComponent(productId)}?userId=${encodeURIComponent(this.currentUser.id)}`, {
+        method: 'DELETE'
+      });
+    } catch (e) {}
+
     const db = await this.getLocalDb();
     const products = db.products[this.currentUser.id] || [];
-    const lengthBefore = products.length;
-    db.products[this.currentUser.id] = products.filter(p => p.id !== productId);
+    const target = products.find(p => p.id === productId);
+    if (!target) return false;
+    target.isDeleted = true;
+    target.deletedAt = new Date().toISOString();
     await this.saveLocalDb(db);
-    return db.products[this.currentUser.id].length < lengthBefore;
+    return true;
   }
 
   // ================= TRANSACTIONS CRUD =================
@@ -661,6 +778,8 @@ class DatabaseManager {
             paymentMethod: transaction.payment_method,
             customerName: transaction.customer_name,
             isCloud: this.isCloud(),
+            isMongo: this.isMongo(),
+            provider: this.getProvider(),
             userId: this.currentUser.id
           })
         });
@@ -1493,7 +1612,7 @@ class DatabaseManager {
         const transactions = db.transactions[userId] || [];
         const customers = db.customers[userId] || [];
         
-        totalProductsCount += products.length;
+        totalProductsCount += products.filter(p => !p.isDeleted).length;
 
         let accSales = 0;
         let accProfit = 0;
@@ -1508,8 +1627,8 @@ class DatabaseManager {
             accSales += parseFloat(t.amount);
             accPacksSold += t.quantity;
             const prod = products.find(p => p.id === t.product_id);
-            const cost = prod ? parseFloat(prod.purchase_price) : 0;
-            const itemProfit = parseFloat(t.amount) - (cost * t.quantity);
+            const cost = t.purchase_price !== undefined ? parseFloat(t.purchase_price) : (prod ? parseFloat(prod.purchase_price) : 0);
+            const itemProfit = t.profit !== undefined ? parseFloat(t.profit) : (parseFloat(t.amount) - (cost * t.quantity));
             netProfit += itemProfit;
             accProfit += itemProfit;
           }
